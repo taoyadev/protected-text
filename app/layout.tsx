@@ -1,16 +1,26 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import { Providers } from '@/components/shared/providers';
 import { defaultLocale, isValidLocale } from '@/lib/i18n';
 import './globals.css';
 import { Toaster } from 'sonner';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const jetbrains = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+// Fonts are vendored (see app/fonts/NOTICE.md) instead of pulled with
+// next/font/google: the build host has no outbound access to Google Fonts, and
+// a self-contained build does not depend on a third party being reachable.
+// next/font/google would self-host these same files in the output anyway.
+const inter = localFont({
+  src: './fonts/inter-latin-variable.woff2',
+  variable: '--font-inter',
+  weight: '100 900',
+  display: 'swap',
+});
+const jetbrains = localFont({
+  src: './fonts/jetbrains-mono-latin-variable.woff2',
   variable: '--font-jetbrains',
+  weight: '100 800',
+  display: 'swap',
 });
 
 export const metadata: Metadata = {
