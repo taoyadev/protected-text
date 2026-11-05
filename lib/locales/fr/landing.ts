@@ -64,7 +64,7 @@ export const landing = {
       paragraph1:
         "Vous choisissez n'importe quelle URL que vous voulez—disons `protected-text.com/mes-idees-secretes`. Personne ne l'utilise ? C'est à vous. Vous créez un mot de passe. Ce mot de passe ne quitte jamais votre ordinateur. Jamais.",
       paragraph2:
-        "Quand vous tapez vos notes, votre navigateur utilise ce mot de passe pour tout brouiller en code chiffré en utilisant PBKDF2 (310 000 itérations, si vous vous souciez des détails techniques—c'est plus que le standard de l'industrie). Ce n'est qu'ensuite que la version chiffrée va sur nos serveurs. Nous ne pouvons littéralement pas lire ce que vous écrivez, même si nous le voulions, même si le gouvernement nous le demandait, même si des pirates s'introduisaient.",
+        "Quand vous tapez vos notes, votre navigateur utilise ce mot de passe pour tout brouiller en code chiffré en utilisant PBKDF2 (100 000 itérations, si vous vous souciez des détails techniques). Ce n'est qu'ensuite que la version chiffrée va sur nos serveurs. Nous ne pouvons littéralement pas lire ce que vous écrivez, même si nous le voulions, même si le gouvernement nous le demandait, même si des pirates s'introduisaient.",
     },
 
     realTalk: {
@@ -132,9 +132,9 @@ export const landing = {
             'Même standard utilisé par la NSA pour les documents Top Secret. Adopté par le NIST en 2001. Toujours incassable.',
         },
         pbkdf2: {
-          title: 'PBKDF2 (310k itérations)',
+          title: 'PBKDF2 (100k itérations)',
           description:
-            'OWASP recommande 100k. Nous en faisons 310k pour rendre les attaques par force brute exponentiellement plus difficiles.',
+            '100 000 itérations PBKDF2-SHA256 séparent votre mot de passe de la clé, ce qui ralentit les attaques hors ligne.',
         },
         uniqueSaltIV: {
           title: 'Salt et IV uniques par sauvegarde',

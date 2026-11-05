@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { SiteHeader } from '@/components/layout/site-header';
 import { CreateSiteForm } from '@/components/editor/create-site-form';
-import { getT, type Locale, getAlternateUrls } from '@/lib/i18n';
+import { getT, type Locale, buildAlternates, localePath } from '@/lib/i18n';
 import { ShieldCheck } from '@/components/icons/shield-check';
 
 interface Props {
@@ -25,24 +25,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const t = getT(locale as Locale);
 
-  const alternates = getAlternateUrls('/');
-
   return {
     title: t('metadata.root.title'),
     description: t('metadata.root.description'),
-    alternates: {
-      canonical: `/${locale}`,
-      languages: Object.fromEntries(
-        alternates.map(({ locale: lang, href }) => [
-          lang,
-          `https://protected-text.com${href}`,
-        ]),
-      ),
-    },
+    alternates: buildAlternates(locale as Locale, '/'),
     openGraph: {
       title: t('metadata.root.og.title'),
       description: t('metadata.root.og.description'),
-      url: `https://protected-text.com/${locale}`,
+      url: `https://protected-text.com${localePath(locale as Locale, '/')}`,
       siteName: t('metadata.root.og.siteName'),
       locale: locale,
       type: 'website',

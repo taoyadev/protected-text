@@ -64,7 +64,7 @@ export const landing = {
       paragraph1:
         'Você escolhe qualquer URL que quiser—digamos `protected-text.com/minhas-ideias-secretas`. Ninguém está usando? É sua. Você cria uma senha. Essa senha nunca sai do seu computador. Nunca.',
       paragraph2:
-        'Quando você digita suas notas, seu navegador usa essa senha para embaralhar tudo em código criptografado usando PBKDF2 (310.000 iterações, se você se importa com os detalhes técnicos—isso é mais que o padrão da indústria). Só então a versão criptografada vai para nossos servidores. Literalmente não podemos ler o que você escreve, mesmo se quiséssemos, mesmo se o governo nos pedisse, mesmo se hackers invadissem.',
+        'Quando você digita suas notas, seu navegador usa essa senha para embaralhar tudo em código criptografado usando PBKDF2 (100.000 iterações, se você se importa com os detalhes técnicos). Só então a versão criptografada vai para nossos servidores. Literalmente não podemos ler o que você escreve, mesmo se quiséssemos, mesmo se o governo nos pedisse, mesmo se hackers invadissem.',
     },
 
     realTalk: {
@@ -131,9 +131,9 @@ export const landing = {
             'Mesmo padrão usado pela NSA para documentos Top Secret. Adotado pelo NIST em 2001. Ainda não quebrado.',
         },
         pbkdf2: {
-          title: 'PBKDF2 (310k iterações)',
+          title: 'PBKDF2 (100k iterações)',
           description:
-            'OWASP recomenda 100k. Fazemos 310k para tornar os ataques de força bruta exponencialmente mais difíceis.',
+            '100.000 iterações de PBKDF2-SHA256 separam sua senha da chave, o que torna ataques offline mais lentos.',
         },
         uniqueSaltIV: {
           title: 'Salt e IV únicos por salvamento',

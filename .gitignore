@@ -34,3 +34,7 @@ tsconfig.tsbuildinfo
 .dev.vars
 wrangler.toml
 .home/
+
+# OpenNext build output
+.open-next/
+cloudflare-env.d.ts

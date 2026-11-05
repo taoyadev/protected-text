@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import { Providers } from '@/components/shared/providers';
+import { defaultLocale, isValidLocale } from '@/lib/i18n';
 import './globals.css';
 import { Toaster } from 'sonner';
 
@@ -45,14 +47,20 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // middleware sets x-locale to the locale it routed the request to, which is
+  // the only place the root layout can learn it (params belong to [locale]).
+  const requestHeaders = await headers();
+  const headerLocale = requestHeaders.get('x-locale') ?? '';
+  const lang = isValidLocale(headerLocale) ? headerLocale : defaultLocale;
+
   return (
     <html
-      lang="en"
+      lang={lang}
       className={`${inter.variable} ${jetbrains.variable}`}
       suppressHydrationWarning
     >

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getT, type Locale, getAlternateUrls } from '@/lib/i18n';
+import { getT, type Locale, buildAlternates, localePath } from '@/lib/i18n';
 
 interface Props {
   params: Promise<{ locale: string }>;
@@ -14,30 +14,20 @@ export async function generateMetadata({
   const { locale } = await params;
   const t = getT(locale as Locale);
 
-  const alternates = getAlternateUrls('/pro');
-
   return {
     title: t('pro.header.title'),
     description: t('pro.header.subtitle'),
-    alternates: {
-      canonical: `/${locale}/pro`,
-      languages: Object.fromEntries(
-        alternates.map(({ locale: lang, href }) => [
-          lang,
-          `https://protected-text.com${href}`,
-        ]),
-      ),
-    },
+    alternates: buildAlternates(locale as Locale, '/pro'),
     openGraph: {
       title: t('pro.header.title'),
       description: t('pro.header.subtitle'),
-      url: `https://protected-text.com/${locale}/pro`,
+      url: `https://protected-text.com${localePath(locale as Locale, '/pro')}`,
       siteName: t('common.brand.protectedText'),
       locale: locale,
       type: 'website',
       images: [
         {
-          url: '/og-pro.png',
+          url: '/og.png',
           width: 1200,
           height: 630,
           alt: t('pro.header.title'),
@@ -50,7 +40,7 @@ export async function generateMetadata({
       description: t('pro.header.subtitle'),
       creator: '@protectedtext',
       site: '@protectedtext',
-      images: ['/og-pro.png'],
+      images: ['/og.png'],
     },
     robots: {
       index: true,
@@ -81,7 +71,7 @@ export default async function ProLayout({ params, children }: Props) {
             '@type': 'WebPage',
             name: t('pro.header.title'),
             description: t('pro.header.subtitle'),
-            url: `https://protected-text.com/${locale}/pro`,
+            url: `https://protected-text.com${localePath(locale as Locale, '/pro')}`,
             inLanguage: locale,
             isPartOf: {
               '@type': 'WebSite',

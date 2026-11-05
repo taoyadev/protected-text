@@ -1,21 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { locales, defaultLocale, isValidLocale, type Locale } from './lib/i18n';
+import { isValidLocale } from './lib/i18n';
+
+const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
 
 /**
- * Middleware for locale detection and routing
+ * Locale routing.
  *
- * Handles:
- * - Redirects root path (/) to user's preferred locale
- * - Detects locale from Accept-Language header
- * - Validates locale in URL and redirects if invalid
+ * English is canonical without a prefix (/, /pro, /<slug>): those paths are
+ * rewritten to the /en tree without changing the URL, and /en… is redirected
+ * to the unprefixed URL so every page has exactly one indexable address.
+ * Other locales keep their prefix (/zh, /zh/<slug>, …).
+ *
+ * The matched locale is passed to the app as the `x-locale` request header so
+ * the root layout can set <html lang> for the page it is about to render.
  */
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Skip middleware for:
-  // - API routes
-  // - Static files (_next/static, _next/image, favicon.ico, etc.)
-  // - Public files (manifest.json, robots.txt, etc.)
+  // Skip API routes (served by the Worker, not Next), Next internals and files.
   if (
     pathname.startsWith('/api') ||
     pathname.startsWith('/_next') ||
@@ -23,96 +25,68 @@ export function middleware(request: NextRequest) {
     pathname.includes('/manifest') ||
     pathname.includes('/robots') ||
     pathname.includes('/sitemap') ||
-    /\.(ico|png|jpg|jpeg|gif|svg|woff|woff2|ttf|eot)$/i.test(pathname)
+    /\.(ico|png|jpg|jpeg|gif|svg|webp|woff|woff2|ttf|eot|txt|xml|webmanifest)$/i.test(
+      pathname,
+    )
   ) {
     return NextResponse.next();
   }
 
-  // Check if pathname has a non-English locale
-  const pathnameHasNonEnLocale = locales
-    .filter((locale) => locale !== 'en')
-    .some(
-      (locale) =>
-        pathname.startsWith(`/${locale}/`) || pathname === `/${locale}`,
-    );
+  const firstSegment = pathname.split('/')[1] ?? '';
 
-  // If pathname has a valid non-English locale, let it through
-  if (pathnameHasNonEnLocale) {
-    const locale = pathname.split('/')[1];
-    if (isValidLocale(locale)) {
-      const response = NextResponse.next();
-      response.cookies.set('NEXT_LOCALE', locale, {
-        maxAge: 60 * 60 * 24 * 365, // 1 year
-        path: '/',
-      });
-      return response;
-    }
+  // /en, /en/pro, /en/my-note -> /, /pro, /my-note (301, one canonical URL)
+  if (firstSegment === 'en') {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.slice('/en'.length) || '/';
+    return NextResponse.redirect(url, 301);
   }
 
-  // For all other paths (/, /my-note, /pro, etc.), rewrite to /en
-  // This makes English the default language at root path
+  // Non-English locales keep their prefix.
+  if (isValidLocale(firstSegment)) {
+    const response = next(request, firstSegment);
+    response.cookies.set('NEXT_LOCALE', firstSegment, {
+      maxAge: LOCALE_COOKIE_MAX_AGE,
+      path: '/',
+    });
+    return response;
+  }
+
+  // Everything else is English: render the /en tree, keep the URL unprefixed.
   const url = request.nextUrl.clone();
   url.pathname = `/en${pathname === '/' ? '' : pathname}`;
-
-  // Use rewrite instead of redirect to keep the URL clean
-  const response = NextResponse.rewrite(url);
+  const response = rewrite(request, url, 'en');
   response.cookies.set('NEXT_LOCALE', 'en', {
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: LOCALE_COOKIE_MAX_AGE,
     path: '/',
   });
   return response;
 }
 
-/**
- * Determine user's preferred locale from various sources
- * Priority: Cookie > Accept-Language header > Default
- */
-function getPreferredLocale(request: NextRequest): Locale {
-  // 1. Check cookie (user's previous selection)
-  const localeCookie = request.cookies.get('NEXT_LOCALE')?.value;
-  if (localeCookie && isValidLocale(localeCookie)) {
-    return localeCookie;
-  }
+function localeHeaders(request: NextRequest, locale: string) {
+  const headers = new Headers(request.headers);
+  headers.set('x-locale', locale);
+  return headers;
+}
 
-  // 2. Check Accept-Language header (browser preference)
-  const acceptLanguage = request.headers.get('accept-language');
-  if (acceptLanguage) {
-    // Parse Accept-Language header (e.g., "en-US,en;q=0.9,zh;q=0.8")
-    const languages = acceptLanguage
-      .split(',')
-      .map((lang) => {
-        const [code, qValue] = lang.trim().split(';');
-        const q = qValue ? parseFloat(qValue.replace('q=', '')) : 1.0;
-        // Extract base language code (en-US -> en)
-        const baseCode = code.split('-')[0];
-        return { code: baseCode, q };
-      })
-      .sort((a, b) => b.q - a.q); // Sort by quality value (preference)
+function next(request: NextRequest, locale: string) {
+  return NextResponse.next({
+    request: { headers: localeHeaders(request, locale) },
+  });
+}
 
-    // Find first supported locale
-    for (const { code } of languages) {
-      if (isValidLocale(code)) {
-        return code;
-      }
-    }
-  }
-
-  // 3. Fall back to default locale
-  return defaultLocale;
+function rewrite(request: NextRequest, url: URL, locale: string) {
+  return NextResponse.rewrite(url, {
+    request: { headers: localeHeaders(request, locale) },
+  });
 }
 
 export const config = {
-  // Match all pathnames except those starting with:
-  // - api (API routes)
-  // - _next (Next.js internals)
-  // - static files with extensions
   matcher: [
     /*
      * Match all request paths except:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico, sitemap.xml, robots.txt (static files)
+     * - api (served by the Worker's D1 handlers)
+     * - _next/static, _next/image
+     * - favicon.ico, sitemap.xml, robots.txt
      */
     '/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)',
   ],

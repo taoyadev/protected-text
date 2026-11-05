@@ -64,7 +64,7 @@ export const landing = {
       paragraph1:
         'Sie wählen eine beliebige URL—sagen wir `protected-text.com/meine-geheimen-ideen`. Niemand benutzt sie? Sie gehört Ihnen. Sie erstellen ein Passwort. Dieses Passwort verlässt niemals Ihren Computer. Niemals.',
       paragraph2:
-        'Wenn Sie Ihre Notizen eingeben, verwendet Ihr Browser dieses Passwort, um alles mit PBKDF2 in verschlüsselten Code zu verwandeln (310.000 Iterationen, falls Sie sich für die technischen Details interessieren—das ist mehr als der Industriestandard). Erst dann geht die verschlüsselte Version zu unseren Servern. Wir können buchstäblich nicht lesen, was Sie schreiben, selbst wenn wir es wollten, selbst wenn die Regierung uns darum bitten würde, selbst wenn Hacker einbrechen würden.',
+        'Wenn Sie Ihre Notizen eingeben, verwendet Ihr Browser dieses Passwort, um alles mit PBKDF2 in verschlüsselten Code zu verwandeln (100.000 Iterationen, falls Sie sich für die technischen Details interessieren). Erst dann geht die verschlüsselte Version zu unseren Servern. Wir können buchstäblich nicht lesen, was Sie schreiben, selbst wenn wir es wollten, selbst wenn die Regierung uns darum bitten würde, selbst wenn Hacker einbrechen würden.',
     },
 
     realTalk: {
@@ -133,9 +133,9 @@ export const landing = {
             'Derselbe Standard, den die NSA für streng geheime Dokumente verwendet. Vom NIST im Jahr 2001 übernommen. Immer noch ungebrochen.',
         },
         pbkdf2: {
-          title: 'PBKDF2 (310k Iterationen)',
+          title: 'PBKDF2 (100k Iterationen)',
           description:
-            'OWASP empfiehlt 100k. Wir machen 310k, um Brute-Force-Angriffe exponentiell schwieriger zu machen.',
+            '100.000 PBKDF2-SHA256-Iterationen liegen zwischen Ihrem Passwort und dem Schlüssel, was Offline-Angriffe verlangsamt.',
         },
         uniqueSaltIV: {
           title: 'Einzigartiger Salt & IV pro Speicherung',

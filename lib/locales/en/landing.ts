@@ -64,7 +64,7 @@ export const landing = {
       paragraph1:
         "You pick any URL you want—let's say `protected-text.com/my-secret-ideas`. Nobody's using it? It's yours. You create a password. That password never leaves your computer. Ever.",
       paragraph2:
-        "When you type your notes, your browser uses that password to scramble everything into encrypted code using PBKDF2 (310,000 iterations, if you care about the technical stuff—that's more than the industry standard). Only then does the encrypted version go to our servers. We literally cannot read what you write, even if we wanted to, even if the government asked us to, even if hackers broke in.",
+        "When you type your notes, your browser uses that password to scramble everything into encrypted code using PBKDF2 (100,000 iterations, if you care about the technical stuff). Only then does the encrypted version go to our servers. We literally cannot read what you write, even if we wanted to, even if the government asked us to, even if hackers broke in.",
     },
 
     realTalk: {
@@ -130,9 +130,9 @@ export const landing = {
             'Same standard used by NSA for Top Secret docs. Adopted by NIST in 2001. Still unbroken.',
         },
         pbkdf2: {
-          title: 'PBKDF2 (310k iterations)',
+          title: 'PBKDF2 (100k iterations)',
           description:
-            'OWASP recommends 100k. We do 310k to make brute-force attacks exponentially harder.',
+            '100,000 PBKDF2-SHA256 iterations stand between your password and the key, which slows offline guessing down.',
         },
         uniqueSaltIV: {
           title: 'Unique salt & IV per save',

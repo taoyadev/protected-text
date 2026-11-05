@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { TabsManager } from '@/components/editor/tabs-manager';
 import { isSiteNameValid } from '@/lib/site';
-import { getT, type Locale } from '@/lib/i18n';
+import { getT, type Locale, buildAlternates } from '@/lib/i18n';
 import { SiteHeader } from '@/components/layout/site-header';
 
 interface Props {
@@ -16,6 +16,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${siteName} – ${t('common.brand.protectedText')}`,
     description: t('metadata.root.description'),
+    // Note URLs are secrets in practice: never index or follow them.
+    // src/worker.js also sets X-Robots-Tag on these paths.
+    robots: { index: false, follow: false, nocache: true },
+    alternates: {
+      canonical: buildAlternates(locale as Locale, `/${siteName}`).canonical,
+    },
   };
 }
 

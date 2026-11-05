@@ -191,18 +191,61 @@ export function getT(locale: Locale) {
   };
 }
 
+/** Absolute origin used for canonical and hreflang URLs. */
+export const siteUrl = 'https://protected-text.com';
+
+/**
+ * Strip a leading locale segment.
+ * The lookahead matters: without it "/english-note" would lose its "en".
+ */
+export function stripLocale(pathname: string): string {
+  const stripped = pathname.replace(
+    /^\/(en|zh|es|fr|de|ja|pt|ru)(?=\/|$)/,
+    '',
+  );
+  return stripped || '/';
+}
+
+/**
+ * Path of a page in one locale.
+ *
+ * English is served unprefixed (/, /pro, /<slug>) and /en… is redirected to it,
+ * so each page has exactly one canonical URL.
+ */
+export function localePath(locale: Locale, pathWithoutLocale: string): string {
+  const path = pathWithoutLocale === '/' ? '' : pathWithoutLocale;
+  if (locale === defaultLocale) return path || '/';
+  return `/${locale}${path}`;
+}
+
 /**
  * Get alternate language URLs for SEO
  */
 export function getAlternateUrls(
   pathname: string,
 ): Array<{ locale: Locale; href: string }> {
-  // Remove leading locale if present
-  const pathWithoutLocale =
-    pathname.replace(/^\/(en|zh|es|fr|de|ja|pt|ru)/, '') || '/';
+  const pathWithoutLocale = stripLocale(pathname);
 
   return locales.map((locale) => ({
     locale,
-    href: `/${locale}${pathWithoutLocale}`,
+    href: localePath(locale, pathWithoutLocale),
   }));
+}
+
+/**
+ * Canonical URL plus hreflang alternates for one page, as absolute URLs.
+ */
+export function buildAlternates(locale: Locale, pathname: string) {
+  const pathWithoutLocale = stripLocale(pathname);
+  const languages: Record<string, string> = {};
+  for (const lang of locales) {
+    languages[lang] = `${siteUrl}${localePath(lang, pathWithoutLocale)}`;
+  }
+  languages['x-default'] =
+    `${siteUrl}${localePath(defaultLocale, pathWithoutLocale)}`;
+
+  return {
+    canonical: `${siteUrl}${localePath(locale, pathWithoutLocale)}`,
+    languages,
+  };
 }
