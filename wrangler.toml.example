@@ -3,6 +3,8 @@
 # NEVER commit wrangler.toml with real database IDs
 
 name = "cloudnote-d1"
+# Prevent esbuild helpers leaking into next-themes inline bootstrap scripts.
+keep_names = false
 main = "src/index.js"
 compatibility_date = "2025-12-26"
 

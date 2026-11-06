@@ -7,7 +7,7 @@ export const pro = {
   header: {
     title: 'Protected Text PRO – Roteiro de Recursos',
     subtitle:
-      'Vote nos próximos recursos do Protected Text PRO. A versão gratuita permanecerá gratuita para sempre, mas ajude-nos a decidir quais recursos premium construir primeiro.',
+      "Explore o roteiro do Protected Text PRO. A versão gratuita continuará gratuita para sempre. Envie suas prioridades por email.",
     description:
       'Notas criptografadas com domínios personalizados, compartilhamento em equipe, acesso à API, anexos de arquivo e muito mais em breve.',
   },
@@ -58,7 +58,7 @@ export const pro = {
   feedbackForm: {
     title: 'Solicitar Recursos Personalizados do Protected Text PRO',
     subtitle:
-      'Compartilhe seus pensamentos, sugestões ou solicitações de recursos para o Protected Text PRO abaixo.',
+      "Envie suas ideias, sugestões ou pedidos de recursos por email.",
     messageLabel: 'Sua Mensagem',
     messagePlaceholder: 'Diga-nos o que você gostaria de ver...',
     messageRequired: '*',
@@ -71,7 +71,7 @@ export const pro = {
     featureOther: 'Outra coisa',
     submitButton: 'Enviar Feedback',
     submittingButton: 'Enviando...',
-    emailNote: 'Você também pode nos enviar um email para',
+    emailNote: "Escreva para",
   },
 
   // Aviso legal do rodapé

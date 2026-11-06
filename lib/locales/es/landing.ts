@@ -251,7 +251,7 @@ export const landing = {
         q: '¿Qué es Protected Text Pro?',
         a: '**Lo estamos construyendo basándonos en tus comentarios.** Protected Text siempre será gratis, pero estamos explorando características Pro para usuarios avanzados—cosas como dominios personalizados, cargas de archivos más grandes, historial de versiones extendido y herramientas de gestión de equipos.',
         linkText:
-          'Vota por características y ayuda a dar forma a la hoja de ruta →',
+          "Consulta la hoja de ruta y sugiere características →",
       },
     },
   },
@@ -274,7 +274,7 @@ export const landing = {
     },
     bottom: {
       builtWith: 'Hecho con',
-      in2025: 'en 2025',
+      year: 'en {year}',
       license: 'Protected Text es de código abierto bajo Licencia MIT.',
       disclaimer: 'Sin garantía. Úsalo bajo tu propio riesgo.',
     },

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { ReactNode } from 'react';
 import { I18nProvider } from '@/lib/i18n-provider';
 import { isValidLocale, type Locale } from '@/lib/i18n';
+import { WebMcpTools } from '@/components/shared/webmcp-tools';
 
 interface LocaleLayoutProps {
   children: ReactNode;
@@ -19,5 +20,13 @@ export default async function LocaleLayout({
     redirect('/en');
   }
 
-  return <I18nProvider locale={locale as Locale}>{children}</I18nProvider>;
+  return (
+    <I18nProvider
+      locale={locale as Locale}
+      currentYear={new Date().getUTCFullYear()}
+    >
+      <WebMcpTools />
+      {children}
+    </I18nProvider>
+  );
 }

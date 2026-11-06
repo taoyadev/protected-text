@@ -1,11 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
-  ThumbsUp,
-  Send,
   Shield,
   Github,
   Mail,
@@ -15,14 +12,10 @@ import {
   FileText,
 } from 'lucide-react';
 import { SiteHeader } from '@/components/layout/site-header';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { toast } from 'sonner';
 import { useTranslation } from '@/lib/i18n-provider';
 
 export default function ProPage() {
-  const { locale, t } = useTranslation();
+  const { locale, currentYear, t } = useTranslation();
 
   const features = [
     {
@@ -56,103 +49,6 @@ export default function ProPage() {
       description: t('pro.features.prioritySupport.description'),
     },
   ];
-  const [voteCounts, setVoteCounts] = useState<Record<string, number>>({});
-  const [userVotes, setUserVotes] = useState<Record<string, boolean>>({});
-  const [loading, setLoading] = useState<string | null>(null);
-
-  // Feedback form state
-  const [feedbackMessage, setFeedbackMessage] = useState('');
-  const [feedbackEmail, setFeedbackEmail] = useState('');
-  const [feedbackFeature, setFeedbackFeature] = useState('');
-  const [submittingFeedback, setSubmittingFeedback] = useState(false);
-
-  // Fetch vote counts on mount
-  useEffect(() => {
-    async function fetchVotes() {
-      try {
-        const response = await fetch('/api/feedback/votes');
-        if (response.ok) {
-          const data = await response.json();
-          setVoteCounts(data.votes);
-        }
-      } catch (error) {
-        console.error('Failed to fetch vote counts:', error);
-      }
-    }
-    fetchVotes();
-  }, []);
-
-  const handleVote = async (featureId: string) => {
-    if (userVotes[featureId]) {
-      toast.error(t('errors.voting.alreadyVoted'));
-      return;
-    }
-
-    setLoading(featureId);
-
-    try {
-      const response = await fetch('/api/feedback/vote', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ featureId }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setUserVotes((prev) => ({ ...prev, [featureId]: true }));
-        setVoteCounts((prev) => ({ ...prev, [featureId]: data.votes }));
-        toast.success(t('toasts.success.voteRecorded'));
-      } else {
-        toast.error(data.error || t('errors.network.failedToRecordVote'));
-      }
-    } catch (error) {
-      console.error('Vote error:', error);
-      toast.error(t('errors.network.failedToRecordVotePleaseTryAgain'));
-    } finally {
-      setLoading(null);
-    }
-  };
-
-  const handleFeedbackSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!feedbackMessage.trim()) {
-      toast.error(t('errors.validation.pleaseEnterMessage'));
-      return;
-    }
-
-    setSubmittingFeedback(true);
-
-    try {
-      const response = await fetch('/api/feedback/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: feedbackMessage,
-          email: feedbackEmail || undefined,
-          featureId: feedbackFeature || undefined,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success(t('toasts.success.thankYouForFeedback'));
-        setFeedbackMessage('');
-        setFeedbackEmail('');
-        setFeedbackFeature('');
-      } else {
-        toast.error(data.error || t('errors.network.failedToSubmitFeedback'));
-      }
-    } catch (error) {
-      console.error('Feedback submission error:', error);
-      toast.error(t('errors.network.failedToSubmitFeedbackPleaseTryAgain'));
-    } finally {
-      setSubmittingFeedback(false);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900">
       <SiteHeader />
@@ -174,11 +70,7 @@ export default function ProPage() {
           <h2 id="pro-features" className="sr-only">
             {t('pro.features.sectionLabel')}
           </h2>
-          {features.map((feature) => {
-            const voteCount = voteCounts[feature.id] || 0;
-            const hasVoted = userVotes[feature.id];
-
-            return (
+          {features.map((feature) => (
               <article
                 key={feature.id}
                 className="group relative rounded-2xl border border-white/10 bg-slate-900/60 p-6 transition-all hover:border-primary-500/40 hover:bg-slate-900/80"
@@ -194,46 +86,14 @@ export default function ProPage() {
                       >
                         {feature.title}
                       </h3>
-                      {voteCount > 0 && (
-                        <span
-                          className="rounded-full bg-primary-500/20 px-3 py-1 text-sm font-medium text-primary-400"
-                          aria-label={
-                            voteCount === 1
-                              ? t('pro.voting.votesSingular', {
-                                  count: voteCount,
-                                })
-                              : t('pro.voting.votesCount', { count: voteCount })
-                          }
-                        >
-                          {voteCount}{' '}
-                          {voteCount === 1
-                            ? t('common.stats.vote')
-                            : t('common.stats.votes')}
-                        </span>
-                      )}
                     </div>
                     <p className="mt-2 text-white/70" itemProp="description">
                       {feature.description}
                     </p>
                   </div>
-                  <Button
-                    variant={hasVoted ? 'secondary' : 'primary'}
-                    onClick={() => handleVote(feature.id)}
-                    disabled={!!loading || hasVoted}
-                    className="shrink-0"
-                    aria-label={t('pro.voting.voteForFeature', {
-                      featureName: feature.title,
-                    })}
-                  >
-                    <ThumbsUp className="h-4 w-4" />
-                    {hasVoted
-                      ? t('pro.voting.votedButton')
-                      : t('pro.voting.voteButton')}
-                  </Button>
                 </div>
               </article>
-            );
-          })}
+          ))}
         </section>
 
         <section
@@ -244,92 +104,6 @@ export default function ProPage() {
             {t('pro.feedbackForm.title')}
           </h2>
           <p className="mt-3 text-white/70">{t('pro.feedbackForm.subtitle')}</p>
-
-          <form onSubmit={handleFeedbackSubmit} className="mt-6 space-y-4">
-            <div>
-              <label
-                htmlFor="message"
-                className="mb-2 block text-sm font-medium text-white/90"
-              >
-                {t('pro.feedbackForm.messageLabel')}{' '}
-                <span className="text-red-400">
-                  {t('pro.feedbackForm.messageRequired')}
-                </span>
-              </label>
-              <Textarea
-                id="message"
-                value={feedbackMessage}
-                onChange={(e) => setFeedbackMessage(e.target.value)}
-                placeholder={t('pro.feedbackForm.messagePlaceholder')}
-                className="min-h-[120px] border-white/10 bg-slate-950/50 text-white placeholder:text-white/40"
-                maxLength={2000}
-                required
-              />
-              <p className="mt-1 text-xs text-white/50">
-                {t('pro.feedbackForm.messageCounter', {
-                  count: feedbackMessage.length,
-                })}
-              </p>
-            </div>
-
-            <div>
-              <label
-                htmlFor="email"
-                className="mb-2 block text-sm font-medium text-white/90"
-              >
-                {t('pro.feedbackForm.emailLabel')}
-              </label>
-              <Input
-                id="email"
-                type="email"
-                value={feedbackEmail}
-                onChange={(e) => setFeedbackEmail(e.target.value)}
-                placeholder={t('pro.feedbackForm.emailPlaceholder')}
-                className="border-white/10 bg-slate-950/50 text-white placeholder:text-white/40"
-              />
-              <p className="mt-1 text-xs text-white/50">
-                {t('pro.feedbackForm.emailHelp')}
-              </p>
-            </div>
-
-            <div>
-              <label
-                htmlFor="feature"
-                className="mb-2 block text-sm font-medium text-white/90"
-              >
-                {t('pro.feedbackForm.featureLabel')}
-              </label>
-              <select
-                id="feature"
-                value={feedbackFeature}
-                onChange={(e) => setFeedbackFeature(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-slate-950/50 px-4 py-2 text-white"
-              >
-                <option value="">
-                  {t('pro.feedbackForm.featurePlaceholder')}
-                </option>
-                {features.map((feature) => (
-                  <option key={feature.id} value={feature.id}>
-                    {feature.title}
-                  </option>
-                ))}
-                <option value="other">
-                  {t('pro.feedbackForm.featureOther')}
-                </option>
-              </select>
-            </div>
-
-            <Button
-              type="submit"
-              disabled={submittingFeedback || !feedbackMessage.trim()}
-              className="w-full"
-            >
-              <Send className="mr-2 h-4 w-4" />
-              {submittingFeedback
-                ? t('pro.feedbackForm.submittingButton')
-                : t('pro.feedbackForm.submitButton')}
-            </Button>
-          </form>
 
           <div className="mt-6 border-t border-white/10 pt-6 text-center">
             <p className="text-sm text-white/50">
@@ -470,7 +244,9 @@ export default function ProPage() {
             <p className="flex items-center gap-2">
               {t('landing.footer.bottom.builtWith')}{' '}
               <Heart className="h-3.5 w-3.5 text-red-400" fill="currentColor" />{' '}
-              {t('landing.footer.bottom.in2025')}
+              <span data-footer-year>
+                {t('landing.footer.bottom.year', { year: currentYear })}
+              </span>
             </p>
             <p className="text-center text-white/40">
               {t('landing.footer.bottom.license')}

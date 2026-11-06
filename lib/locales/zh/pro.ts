@@ -7,7 +7,7 @@ export const pro = {
   header: {
     title: 'Protected Text PRO – 功能路线图',
     subtitle:
-      '为即将推出的Protected Text PRO功能投票。免费版本将永远免费，但帮助我们决定首先构建哪些高级功能。',
+      "了解 Protected Text PRO 功能路线图。免费版将永远免费，欢迎通过邮件建议优先开发的功能。",
     description:
       '加密笔记，支持自定义域名、团队共享、API访问、文件附件等即将推出。',
   },
@@ -54,7 +54,7 @@ export const pro = {
   // 反馈表单
   feedbackForm: {
     title: '请求自定义Protected Text PRO功能',
-    subtitle: '在下面分享您对Protected Text PRO的想法、建议或功能请求。',
+    subtitle: "请通过电子邮件分享您的想法、建议或功能请求。",
     messageLabel: '您的消息',
     messagePlaceholder: '告诉我们您想看到什么...',
     messageRequired: '*',
@@ -67,7 +67,7 @@ export const pro = {
     featureOther: '其他',
     submitButton: '发送反馈',
     submittingButton: '发送中...',
-    emailNote: '您也可以通过电子邮件联系我们',
+    emailNote: "电子邮件：",
   },
 
   // 页脚免责声明

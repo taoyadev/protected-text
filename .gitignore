@@ -38,3 +38,6 @@ wrangler.toml
 # OpenNext build output
 .open-next/
 cloudflare-env.d.ts
+
+# Browser QA screenshots and Lighthouse artifacts (state/ledger stay tracked).
+/ops/releases/

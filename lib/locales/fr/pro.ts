@@ -7,7 +7,7 @@ export const pro = {
   header: {
     title: 'Protected Text PRO – Feuille de Route des Fonctionnalités',
     subtitle:
-      'Votez pour les prochaines fonctionnalités de Protected Text PRO. La version gratuite restera gratuite pour toujours, mais aidez-nous à décider quelles fonctionnalités premium construire en premier.',
+      "Découvrez la feuille de route de Protected Text PRO. La version gratuite restera gratuite. Indiquez vos priorités par e-mail.",
     description:
       "Notes chiffrées avec domaines personnalisés, partage d'équipe, accès API, pièces jointes et plus à venir.",
   },
@@ -61,7 +61,7 @@ export const pro = {
     title:
       'Demander des Fonctionnalités Personnalisées pour Protected Text PRO',
     subtitle:
-      'Partagez vos réflexions, suggestions ou demandes de fonctionnalités pour Protected Text PRO ci-dessous.',
+      "Envoyez vos idées, suggestions ou demandes de fonctionnalités par e-mail.",
     messageLabel: 'Votre Message',
     messagePlaceholder: 'Dites-nous ce que vous aimeriez voir...',
     messageRequired: '*',
@@ -75,7 +75,7 @@ export const pro = {
     featureOther: 'Autre chose',
     submitButton: 'Envoyer les Commentaires',
     submittingButton: 'Envoi...',
-    emailNote: 'Vous pouvez également nous envoyer un email à',
+    emailNote: "Contactez-nous à",
   },
 
   // Avertissement du pied de page

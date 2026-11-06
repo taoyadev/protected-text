@@ -7,7 +7,7 @@ export const pro = {
   header: {
     title: 'Protected Text PRO – 機能ロードマップ',
     subtitle:
-      '今後のProtected Text PRO機能に投票してください。無料版は永遠に無料ですが、どのプレミアム機能を最初に構築するかを決めるのを手伝ってください。',
+      "Protected Text PROの機能ロードマップをご覧ください。無料版は今後も無料です。優先してほしい機能をメールでお知らせください。",
     description:
       'カスタムドメイン、チーム共有、APIアクセス、ファイル添付などを備えた暗号化ノートが近日公開。',
   },
@@ -57,7 +57,7 @@ export const pro = {
   feedbackForm: {
     title: 'カスタムProtected Text PRO機能をリクエスト',
     subtitle:
-      'Protected Text PROについてのご意見、提案、機能リクエストを以下で共有してください。',
+      "ご意見、ご提案、機能のリクエストはメールでお送りください。",
     messageLabel: 'あなたのメッセージ',
     messagePlaceholder: '見たいものを教えてください...',
     messageRequired: '*',
@@ -70,7 +70,7 @@ export const pro = {
     featureOther: 'その他',
     submitButton: 'フィードバックを送信',
     submittingButton: '送信中...',
-    emailNote: 'メールでも連絡できます',
+    emailNote: "メールでのお問い合わせ：",
   },
 
   // フッター免責事項

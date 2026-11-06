@@ -31,6 +31,7 @@ import { MarkdownPreview } from '@/components/editor/markdown-preview';
 import { VersionHistoryDialog } from '@/components/editor/version-history-dialog';
 import { useTranslation } from '@/lib/i18n-provider';
 import { formatTime } from '@/lib/i18n';
+import { registerWebMcpTools, textResult } from '@/lib/webmcp';
 
 interface Props {
   siteName: string;
@@ -161,6 +162,74 @@ export function EncryptedEditor({ siteName }: Props) {
     setContent(value);
     setIsDirty(true);
   };
+
+  // WebMCP tools for the unlocked note. They exist only while the note is
+  // open in this tab, read the already-decrypted text, and write through
+  // handleChange so the normal encrypt-and-autosave path runs.
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  const handleChangeRef = useRef(handleChange);
+  handleChangeRef.current = handleChange;
+
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const controller = new AbortController();
+    registerWebMcpTools(
+      [
+        {
+          name: 'read_open_note',
+          title: 'Read the open note',
+          description: `Return the decrypted text of the note "${siteName}" that the user has unlocked in this tab.`,
+          inputSchema: {
+            type: 'object',
+            properties: {},
+            additionalProperties: false,
+          },
+          // The text is whatever the note's writers typed.
+          annotations: { readOnlyHint: true, untrustedContentHint: true },
+          execute: async () => textResult(contentRef.current),
+        },
+        {
+          name: 'write_open_note',
+          title: 'Write to the open note',
+          description: `Replace or append to the text of the unlocked note "${siteName}". The page encrypts and saves it automatically, like typing; the last 10 versions stay restorable.`,
+          inputSchema: {
+            type: 'object',
+            properties: {
+              text: { type: 'string', description: 'Text to write' },
+              mode: {
+                type: 'string',
+                enum: ['replace', 'append'],
+                default: 'append',
+                description: 'replace the whole note, or append to the end',
+              },
+            },
+            required: ['text'],
+            additionalProperties: false,
+          },
+          annotations: { readOnlyHint: false },
+          execute: async (input) => {
+            const text = input?.text;
+            if (typeof text !== 'string')
+              return textResult('text must be a string', true);
+            const current = contentRef.current;
+            const next =
+              input?.mode === 'replace'
+                ? text
+                : current && !current.endsWith('\n')
+                  ? `${current}\n${text}`
+                  : `${current}${text}`;
+            handleChangeRef.current(next);
+            return textResult(
+              `Updated "${siteName}" (${next.length} characters). It is encrypted and saved within a few seconds.`,
+            );
+          },
+        },
+      ],
+      controller.signal,
+    );
+    return () => controller.abort();
+  }, [status, siteName]);
 
   const formattedTimestamp = useMemo(() => {
     if (!lastSaved) return t('common.states.notSavedYet');

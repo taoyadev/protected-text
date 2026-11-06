@@ -11,9 +11,11 @@ import {
 // React Context for client components
 const LocaleContext = createContext<{
   locale: Locale;
+  currentYear: number;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }>({
   locale: 'en',
+  currentYear: 0,
   t: (key) => key,
 });
 
@@ -30,9 +32,11 @@ function getNestedValue(obj: any, path: string): any {
 export function I18nProvider({
   children,
   locale,
+  currentYear,
 }: {
   children: ReactNode;
   locale: Locale;
+  currentYear: number;
 }) {
   const trans = getTranslations(locale);
 
@@ -49,7 +53,7 @@ export function I18nProvider({
   };
 
   return (
-    <LocaleContext.Provider value={{ locale, t }}>
+    <LocaleContext.Provider value={{ locale, currentYear, t }}>
       {children}
     </LocaleContext.Provider>
   );

@@ -14,7 +14,13 @@ import {
 } from 'lucide-react';
 import { SiteHeader } from '@/components/layout/site-header';
 import { CreateSiteForm } from '@/components/editor/create-site-form';
-import { getT, type Locale, buildAlternates, localePath } from '@/lib/i18n';
+import {
+  getT,
+  type Locale,
+  buildAlternates,
+  localePath,
+  siteUrl,
+} from '@/lib/i18n';
 import { ShieldCheck } from '@/components/icons/shield-check';
 
 interface Props {
@@ -85,8 +91,71 @@ export default async function HomePage({ params }: Props) {
     t('landing.features.list.17'),
   ];
 
+  // Structured data for search and answer engines. Answers are the same FAQ
+  // text the page shows, with the Markdown emphasis stripped.
+  const plain = (text: string) =>
+    text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`(.+?)`/g, '$1');
+  const faqKeys = [
+    'forgotPassword',
+    'actuallyFree',
+    'hackServers',
+    'teamCollaboration',
+    'takeUrl',
+    'governmentRequest',
+    'whyTrust',
+    'protectedTextPro',
+  ] as const;
+  const pageUrl = `${siteUrl}${localePath(locale as Locale, '/')}`;
+  const brand = t('common.brand.protectedText');
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${siteUrl}/#website`,
+        name: brand,
+        url: siteUrl,
+        inLanguage: locale,
+      },
+      {
+        '@type': 'WebApplication',
+        name: brand,
+        url: pageUrl,
+        description: t('metadata.root.description'),
+        applicationCategory: 'SecurityApplication',
+        operatingSystem: 'Web',
+        browserRequirements: 'Requires JavaScript and the Web Crypto API',
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        featureList: features,
+        inLanguage: locale,
+        isPartOf: { '@id': `${siteUrl}/#website` },
+      },
+      {
+        '@type': 'FAQPage',
+        url: pageUrl,
+        inLanguage: locale,
+        mainEntity: faqKeys.map((key) => ({
+          '@type': 'Question',
+          name: t(`landing.faq.questions.${key}.q`),
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: plain(t(`landing.faq.questions.${key}.a`)),
+          },
+        })),
+      },
+    ],
+  };
+
   return (
     <div className="relative min-h-screen bg-gradient-to-b from-gray-50 via-white to-gray-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+      <script
+        type="application/ld+json"
+        // "<" is escaped so no translation string can close the script tag.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+        }}
+      />
       {/* Subtle background gradient */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute left-1/2 top-0 h-[400px] w-[400px] -translate-x-1/2 rounded-full bg-primary-500/5 blur-[100px]" />
@@ -818,7 +887,11 @@ export default async function HomePage({ params }: Props) {
                     className="h-3.5 w-3.5 text-red-400"
                     fill="currentColor"
                   />{' '}
-                  {t('landing.footer.bottom.in2025')}
+                  <span data-footer-year>
+                    {t('landing.footer.bottom.year', {
+                      year: new Date().getUTCFullYear(),
+                    })}
+                  </span>
                 </p>
                 <p className="text-center text-gray-400 dark:text-white/40">
                   {t('landing.footer.bottom.license')}

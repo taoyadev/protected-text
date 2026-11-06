@@ -249,7 +249,7 @@ export const landing = {
       protectedTextPro: {
         q: 'Protected Text Proとは何ですか？',
         a: '**私たちはあなたのフィードバックに基づいてそれを構築しています。**Protected Textは常に無料ですが、パワーユーザー向けのPro機能を探索しています—カスタムドメイン、より大きなファイルアップロード、拡張バージョン履歴、チーム管理ツールなど。',
-        linkText: '機能に投票してロードマップの形成を支援 →',
+        linkText: "ロードマップを見て機能を提案 →",
       },
     },
   },
@@ -272,7 +272,7 @@ export const landing = {
     },
     bottom: {
       builtWith: 'で作られました',
-      in2025: '2025年に',
+      year: '{year}年に',
       license: 'Protected TextはMITライセンスの下でオープンソースです。',
       disclaimer: '保証なし。ご自身の責任でご使用ください。',
     },

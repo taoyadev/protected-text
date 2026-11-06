@@ -7,7 +7,7 @@ export const pro = {
   header: {
     title: 'Protected Text PRO – Feature Roadmap',
     subtitle:
-      'Vote on upcoming Protected Text PRO features. The free version stays free forever, but help us decide which premium features to build first.',
+      "Explore the Protected Text PRO roadmap. The free version stays free forever. Email us to suggest which features to build first.",
     description:
       'Encrypted notes with custom domains, team sharing, API access, file attachments, and more coming soon.',
   },
@@ -58,7 +58,7 @@ export const pro = {
   feedbackForm: {
     title: 'Request Custom Protected Text PRO Features',
     subtitle:
-      'Share your thoughts, suggestions, or feature requests for Protected Text PRO below.',
+      "Send your thoughts, suggestions, or feature requests by email.",
     messageLabel: 'Your Message',
     messagePlaceholder: "Tell us what you'd like to see...",
     messageRequired: '*',
@@ -71,7 +71,7 @@ export const pro = {
     featureOther: 'Something else',
     submitButton: 'Send Feedback',
     submittingButton: 'Sending...',
-    emailNote: 'You can also email us at',
+    emailNote: "Email us at",
   },
 
   // Footer disclaimer

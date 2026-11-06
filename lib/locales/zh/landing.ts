@@ -242,7 +242,7 @@ export const landing = {
       protectedTextPro: {
         q: '什么是Protected Text Pro？',
         a: '**我们正在根据您的反馈构建它。**Protected Text将永远免费，但我们正在探索面向高级用户的Pro功能——比如自定义域名、更大的文件上传、扩展的版本历史和团队管理工具。',
-        linkText: '投票功能并帮助塑造路线图 →',
+        linkText: "查看路线图并提出功能建议 →",
       },
     },
   },
@@ -264,7 +264,7 @@ export const landing = {
     },
     bottom: {
       builtWith: '使用',
-      in2025: '构建于2025年',
+      year: '构建于{year}年',
       license: 'Protected Text是MIT许可下的开源项目。',
       disclaimer: '无保证。使用风险自负。',
     },

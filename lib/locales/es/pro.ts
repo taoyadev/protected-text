@@ -7,7 +7,7 @@ export const pro = {
   header: {
     title: 'Protected Text PRO – Hoja de Ruta de Características',
     subtitle:
-      'Vota por las próximas características de Protected Text PRO. La versión gratuita seguirá siendo gratuita para siempre, pero ayúdanos a decidir qué características premium construir primero.',
+      "Explora la hoja de ruta de Protected Text PRO. La versión gratuita seguirá siendo gratuita para siempre. Envíanos por correo tus prioridades.",
     description:
       'Notas encriptadas con dominios personalizados, compartir en equipo, acceso API, archivos adjuntos y más próximamente.',
   },
@@ -58,7 +58,7 @@ export const pro = {
   feedbackForm: {
     title: 'Solicitar Características Personalizadas de Protected Text PRO',
     subtitle:
-      'Comparte tus pensamientos, sugerencias o solicitudes de características para Protected Text PRO a continuación.',
+      "Envíanos tus ideas, sugerencias o solicitudes de funciones por correo electrónico.",
     messageLabel: 'Tu Mensaje',
     messagePlaceholder: 'Dinos qué te gustaría ver...',
     messageRequired: '*',
@@ -71,7 +71,7 @@ export const pro = {
     featureOther: 'Algo más',
     submitButton: 'Enviar Comentarios',
     submittingButton: 'Enviando...',
-    emailNote: 'También puedes enviarnos un email a',
+    emailNote: "Escríbenos a",
   },
 
   // Aviso legal del pie de página
