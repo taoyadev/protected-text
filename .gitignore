@@ -11,6 +11,9 @@ out
 coverage
 
 # Env
+.env*
+!.env.example
+*.env.txt
 .env.local
 .env.development.local
 .env.test.local
@@ -39,5 +42,8 @@ wrangler.toml
 .open-next/
 cloudflare-env.d.ts
 
-# Browser QA screenshots and Lighthouse artifacts (state/ledger stay tracked).
-/ops/releases/
+# Local operations, release evidence and security design stay private.
+/ops/
+/.codex/
+/PROJECT_STATE.md
+/docs/ENDGAME.md

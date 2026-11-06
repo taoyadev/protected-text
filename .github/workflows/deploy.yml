@@ -1,8 +1,8 @@
 name: Deploy to Cloudflare
 
 on:
-  push:
-    branches: [main]
+  # Legacy deployment configuration; automatic push trigger removed.
+  # Keep pushes from deploying until this workflow matches the current runtime.
   workflow_dispatch:
     inputs:
       environment:
