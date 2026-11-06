@@ -27,6 +27,8 @@ export const common = {
 
   // États
   states: {
+    legacyWriteWarning:
+      'Cette ancienne note ne protège pas les écritures. Toute personne connaissant son adresse peut remplacer ou supprimer son contenu chiffré. Gardez son adresse privée.',
     loading: 'Chargement…',
     loadingNote: 'Chargement de la note…',
     notSavedYet: 'Pas encore enregistré',

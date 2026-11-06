@@ -18,7 +18,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -41,16 +41,17 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build application
-        run: npm run build
-        env:
-          # Dummy values for build-time validation
-          KV_URL: 'redis://localhost:6379'
-          KV_REST_API_URL: 'http://localhost:8079'
-          KV_REST_API_TOKEN: 'ci_build_token'
+      - name: Configure local Worker bindings
+        run: cp wrangler.toml.example wrangler.toml
+
+      - name: Build Cloudflare application
+        run: npm run cf:build
+
+      - name: Validate Worker bundle without uploading
+        run: npx wrangler deploy --dry-run

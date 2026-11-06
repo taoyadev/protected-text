@@ -27,6 +27,8 @@ export const common = {
 
   // 状态
   states: {
+    legacyWriteWarning:
+      '这条旧笔记尚无写入保护。知道地址的人仍可覆盖或删除其密文，请妥善保管地址。',
     loading: '加载中…',
     loadingNote: '加载笔记中…',
     notSavedYet: '尚未保存',

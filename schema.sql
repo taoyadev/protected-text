@@ -9,7 +9,10 @@ CREATE TABLE IF NOT EXISTS notes (
   size INTEGER NOT NULL,        -- Ciphertext size (characters)
   access_count INTEGER NOT NULL DEFAULT 0,  -- Access counter
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  write_verifier TEXT,          -- SHA-256 of a separate write credential
+  verifier_salt TEXT,           -- Public salt, independent of content salt
+  verifier_scheme INTEGER       -- NULL for legacy notes; 1 for protected notes
 );
 
 CREATE TABLE IF NOT EXISTS note_versions (

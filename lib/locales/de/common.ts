@@ -27,6 +27,8 @@ export const common = {
 
   // Zustände
   states: {
+    legacyWriteWarning:
+      'Diese ältere Notiz hat keinen Schreibschutz. Wer ihre Adresse kennt, kann den verschlüsselten Inhalt ersetzen oder löschen. Halten Sie die Adresse privat.',
     loading: 'Laden…',
     loadingNote: 'Notiz wird geladen…',
     notSavedYet: 'Noch nicht gespeichert',

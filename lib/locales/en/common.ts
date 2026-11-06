@@ -27,6 +27,8 @@ export const common = {
 
   // States
   states: {
+    legacyWriteWarning:
+      'This older note has no write protection. Anyone who knows its address can replace or delete its encrypted content. Keep its address private.',
     loading: 'Loading…',
     loadingNote: 'Loading note…',
     notSavedYet: 'Not saved yet',

@@ -1,55 +1,99 @@
-# CloudNote D1
+# Protected Text
 
-Zero-knowledge encrypted notes on **Cloudflare Workers + D1 (SQLite)**.
+A Next.js interface and encrypted-note API served by one Cloudflare Worker,
+with ciphertext stored in D1. Passwords and note plaintext stay in the browser.
 
-- **Browser**: password → PBKDF2 → AES‑GCM encryption → upload ciphertext
-- **Server (D1)**: stores only encrypted blobs + metadata — never sees plaintext or password
+- Open a note by its URL, create it with a password, and save encrypted content.
+- Keep the last 10 encrypted versions, change passwords, and export or import notes.
+- Serve eight locales, Markdown responses, OpenAPI, MCP and agent discovery documents.
+- Browser tools can read or edit the open note after the user unlocks it.
+- New notes require a separately derived write credential for saves and deletes.
+  Older unbound notes keep their legacy write behavior; the editor labels this.
+  Old clients must refresh before creating or editing a protected note.
 
-Features (v1):
+## Install and check
 
-- Create/open notes by URL slug (`/<slug>`)
-- Autosave + manual save
-- Version history (keeps last 10 encrypted snapshots)
-- Change password (re-encrypt + save)
-- Export/import encrypted backups
-- Delete note
-
-## Deploy (Cloudflare)
-
-1. Create a D1 database:
+Use Node.js 22 LTS (22.12 or newer). Install exactly the committed dependencies:
 
 ```bash
-npx wrangler d1 create cloudnote-db
+npm ci
+npm run type-check
+npm run lint
+npm test
 ```
 
-2. Put the `database_id` into `wrangler.toml:12`.
+## Run the complete application locally
 
-3. Initialize schema:
+Copy the configuration example, build Next.js for Workers, and initialize local D1:
 
 ```bash
-npx wrangler d1 execute cloudnote-db --file=./schema.sql
+cp wrangler.toml.example wrangler.toml
+npm run cf:build
+npx wrangler d1 migrations apply DB --local
+npx wrangler dev --local
 ```
 
-Or apply migrations (recommended):
+Open the URL printed by Wrangler and visit `/my-private-note`. The example's
+root database ID is a local placeholder; local development requires no account
+credentials. Local D1 data stays under `.wrangler/`.
+
+`npm run dev` starts the Next.js UI alone. The note APIs, MCP server, discovery
+documents, Markdown negotiation and shared security headers run in the Worker,
+so use Wrangler for full application checks. `npm run build` builds Next.js;
+`npm run cf:build` produces the Workers assets and generated server.
+
+## Deploy your own instance
+
+Create a D1 database in your intended Cloudflare account and replace the target
+environment's placeholder `database_id` in your private `wrangler.toml`. Check
+the account, Worker name and database before remote commands. Runtime credentials
+and the filled configuration are excluded from Git.
+
+Initialize the database, build and upload a candidate:
 
 ```bash
-npx wrangler d1 migrations apply cloudnote-db
+npx wrangler d1 migrations apply DB --remote --env production
+npm run cf:build
+npx wrangler versions upload --env production
 ```
 
-4. Dev / deploy:
+Migration `0003_write_protection.sql` adds nullable verifier metadata without
+binding or re-encrypting existing notes. Back up an existing database before
+applying migrations, and apply this migration before serving the updated Worker.
+
+The uploaded version URL is a preview of the Worker, but it uses the configured
+D1 binding. A preview bound to a production database writes production data;
+use local D1 or a separate database for editing tests.
+
+Check the preview in a browser, record the currently deployed version for
+rollback, then promote the accepted version:
 
 ```bash
-npx wrangler dev
-npx wrangler deploy
+npx wrangler versions deploy <VERSION_ID>@100 --env production
 ```
 
-Open `http://localhost:8787/my-note` (or your production domain) and use the URL slug as the note ID.
+Verify the canonical URL after promotion. To restore the recorded prior version:
 
-## Files
+```bash
+npx wrangler rollback <PREVIOUS_VERSION_ID> --env production
+```
 
-- `src/index.js` – Worker API + static routing + security headers
-- `schema.sql` – D1 schema
-- `public/index.html` – landing page
-- `public/note.html` – note UI
-- `public/note.js` – client-side encryption app
-- `public/app.css` – shared styles
+GitHub Actions runs validation only. The legacy deployment workflow is retired;
+pushing this repository does not deploy or run remote D1 migrations.
+
+## Code map
+
+| Path | Responsibility |
+| --- | --- |
+| `app/[locale]/` | Localized Next.js pages and note UI |
+| `components/editor/` | Browser encryption, editing and version controls |
+| `lib/crypto.ts` | PBKDF2 and AES-GCM; existing payload parameters remain compatible |
+| `src/worker.js` | Custom Worker entry wrapping the generated OpenNext server |
+| `src/index.js` | D1-backed note API |
+| `src/agent-docs.js`, `src/mcp.js` | Agent discovery and MCP endpoints |
+| `src/page-markdown.js` | Markdown content negotiation |
+| `migrations/` | D1 schema migrations |
+| `wrangler.toml.example` | Account-independent Worker configuration template |
+
+The public deployment guide is [DEPLOYMENT.md](DEPLOYMENT.md). The former Vercel
+guide is archived as [DEPLOYMENT.vercel.md](DEPLOYMENT.vercel.md).

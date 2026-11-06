@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useCallback, useEffect, useState, useRef, useMemo } from 'react';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import {
@@ -32,6 +32,11 @@ import { VersionHistoryDialog } from '@/components/editor/version-history-dialog
 import { useTranslation } from '@/lib/i18n-provider';
 import { formatTime } from '@/lib/i18n';
 import { registerWebMcpTools, textResult } from '@/lib/webmcp';
+import {
+  deriveWriteAccess,
+  type WriteAccess,
+  type WriteParameters,
+} from '@/lib/write-protection';
 
 interface Props {
   siteName: string;
@@ -45,7 +50,13 @@ export function EncryptedEditor({ siteName }: Props) {
   const [mode, setMode] = useState<'create' | 'unlock'>('create');
   const [payload, setPayload] = useState<EncryptedPayload | null>(null);
   const [password, setPassword] = useState('');
+  const [writeParameters, setWriteParameters] =
+    useState<WriteParameters | null>(null);
+  const [writeAccess, setWriteAccess] = useState<WriteAccess | null>(null);
   const [content, setContent] = useState('');
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<number | null>(null);
@@ -65,6 +76,35 @@ export function EncryptedEditor({ siteName }: Props) {
 
   const debouncedContent = useDebounce(content, 1500);
 
+  // Keep encryption and requests in edit order, including manual saves and
+  // password rotation. A delayed older request must not overwrite a newer edit.
+  const persistContent = useCallback(
+    (
+      text: string,
+      encryptionPassword: string,
+      access: WriteAccess | null,
+      protection = access?.protection,
+    ) => {
+      const task = saveQueue.current.then(async () => {
+        const encrypted = await encryptContent(text, encryptionPassword);
+        await saveEncryptedNote({
+          siteName,
+          ...encrypted,
+          size: text.length,
+          writeKey: access?.key,
+          writeProtection: protection,
+        });
+        return encrypted;
+      });
+      saveQueue.current = task.then(
+        () => undefined,
+        () => undefined,
+      );
+      return task;
+    },
+    [siteName],
+  );
+
   // Hydration protection
   useEffect(() => {
     setMounted(true);
@@ -82,6 +122,7 @@ export function EncryptedEditor({ siteName }: Props) {
     async function bootstrap() {
       try {
         const response = await loadEncryptedNote(siteName);
+        setWriteParameters(response.writeProtection ?? null);
         if (response.payload) {
           setPayload(response.payload);
           setMode('unlock');
@@ -107,6 +148,11 @@ export function EncryptedEditor({ siteName }: Props) {
     if (mode === 'unlock' && payload) {
       try {
         const decrypted = await decryptContent(payload, pwd);
+        setWriteAccess(
+          writeParameters
+            ? await deriveWriteAccess(pwd, writeParameters)
+            : null,
+        );
         setPassword(pwd);
         setContent(decrypted);
         setIsDirty(false);
@@ -120,6 +166,7 @@ export function EncryptedEditor({ siteName }: Props) {
       }
     }
 
+    setWriteAccess(await deriveWriteAccess(pwd));
     setPassword(pwd);
     setContent('');
     setIsDirty(false);
@@ -128,19 +175,16 @@ export function EncryptedEditor({ siteName }: Props) {
 
   useEffect(() => {
     if (status !== 'ready' || !password) return;
-    if (!isDirty) return;
+    // Wait for the current edit to reach the debounce value. Saving the old
+    // value when isDirty flips would clear the pending edit before it is saved.
+    if (!isDirty || debouncedContent !== content) return;
     let cancelled = false;
 
     async function persist() {
       try {
         setIsSaving(true);
-        const encrypted = await encryptContent(debouncedContent, password);
-        await saveEncryptedNote({
-          siteName,
-          ...encrypted,
-          size: Math.max(0, debouncedContent.length),
-        });
-        if (!cancelled) {
+        await persistContent(debouncedContent, password, writeAccess);
+        if (!cancelled && contentRef.current === debouncedContent) {
           setLastSaved(Date.now());
           setIsDirty(false);
         }
@@ -156,9 +200,20 @@ export function EncryptedEditor({ siteName }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [debouncedContent, isDirty, password, siteName, status]);
+  }, [
+    debouncedContent,
+    content,
+    isDirty,
+    password,
+    siteName,
+    status,
+    writeAccess,
+    persistContent,
+  ]);
 
   const handleChange = (value: string) => {
+    // Consecutive agent executions can run before React's next render.
+    contentRef.current = value;
     setContent(value);
     setIsDirty(true);
   };
@@ -166,8 +221,6 @@ export function EncryptedEditor({ siteName }: Props) {
   // WebMCP tools for the unlocked note. They exist only while the note is
   // open in this tab, read the already-decrypted text, and write through
   // handleChange so the normal encrypt-and-autosave path runs.
-  const contentRef = useRef(content);
-  contentRef.current = content;
   const handleChangeRef = useRef(handleChange);
   handleChangeRef.current = handleChange;
 
@@ -221,7 +274,7 @@ export function EncryptedEditor({ siteName }: Props) {
                   : `${current}${text}`;
             handleChangeRef.current(next);
             return textResult(
-              `Updated "${siteName}" (${next.length} characters). It is encrypted and saved within a few seconds.`,
+              `Updated "${siteName}" (${next.length} characters). Automatic saving is pending; keep this note open until the page reports it saved.`,
             );
           },
         },
@@ -271,6 +324,12 @@ export function EncryptedEditor({ siteName }: Props) {
       const response = await loadEncryptedNote(siteName);
       if (response.payload && password) {
         const decrypted = await decryptContent(response.payload, password);
+        setWriteParameters(response.writeProtection ?? null);
+        setWriteAccess(
+          response.writeProtection
+            ? await deriveWriteAccess(password, response.writeProtection)
+            : null,
+        );
         setContent(decrypted);
         setPayload(response.payload);
         setIsDirty(false);
@@ -291,20 +350,24 @@ export function EncryptedEditor({ siteName }: Props) {
     newPassword: string,
   ) => {
     try {
-      // Verify old password by decrypting current content
-      if (payload) {
-        await decryptContent(payload, oldPassword);
-      }
+      // The session password is known even for a note created in this tab.
+      if (oldPassword !== password) throw new Error('Incorrect old password');
 
       // Re-encrypt with new password
-      const encrypted = await encryptContent(content, newPassword);
-      await saveEncryptedNote({
-        siteName,
-        ...encrypted,
-        size: Math.max(0, content.length),
-      });
+      const nextAccess = writeAccess
+        ? await deriveWriteAccess(newPassword)
+        : null;
+      const encrypted = await persistContent(
+        content,
+        newPassword,
+        writeAccess,
+        nextAccess?.protection,
+      );
 
       setPassword(newPassword);
+      setWriteAccess(nextAccess);
+      setWriteParameters(nextAccess?.protection ?? null);
+      setIsDirty(contentRef.current !== content);
       setPayload(encrypted);
       toast.success(t('toasts.success.passwordChangedSuccessfully'));
       setShowChangePassword(false);
@@ -316,7 +379,7 @@ export function EncryptedEditor({ siteName }: Props) {
 
   const handleDelete = async () => {
     try {
-      await deleteNote(siteName);
+      await deleteNote(siteName, writeAccess?.key);
       toast.success(t('toasts.success.noteDeleted'));
       // Redirect to home after a short delay
       setTimeout(() => {
@@ -355,14 +418,9 @@ export function EncryptedEditor({ siteName }: Props) {
     }
     try {
       setIsSaving(true);
-      const encrypted = await encryptContent(content, password);
-      await saveEncryptedNote({
-        siteName,
-        ...encrypted,
-        size: Math.max(0, content.length),
-      });
+      await persistContent(content, password, writeAccess);
       setLastSaved(Date.now());
-      setIsDirty(false);
+      if (contentRef.current === content) setIsDirty(false);
       toast.success(t('toasts.success.saved'));
     } catch (err) {
       console.error(err);
@@ -411,7 +469,7 @@ export function EncryptedEditor({ siteName }: Props) {
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
     }
-  }, [status, isDirty, showSearch]);
+  }, [status, isDirty, showSearch, content, password, siteName, writeAccess]);
 
   const handleRestoreVersion = async (version: any) => {
     try {
@@ -449,6 +507,14 @@ export function EncryptedEditor({ siteName }: Props) {
 
   return (
     <div className="space-y-6">
+      {mode === 'unlock' && !writeParameters && (
+        <p
+          role="status"
+          className="rounded-xl border border-amber-400/40 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100"
+        >
+          {t('common.states.legacyWriteWarning')}
+        </p>
+      )}
       {/* Top toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-gradient-to-r from-gray-50 via-white to-gray-50 px-6 py-4 text-sm text-gray-600 shadow-xl shadow-black/10 backdrop-blur-xl dark:border-white/20 dark:from-slate-900/60 dark:via-slate-900/50 dark:to-slate-900/60 dark:text-white/70 dark:shadow-black/20">
         <div className="flex items-center gap-3">

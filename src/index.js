@@ -11,6 +11,7 @@
  */
 import { applyCommonSecurityHeaders } from './http.js';
 import { isSiteNameValid } from '../lib/site';
+import { validateWriteProtection, verifyWriteKey } from './write-auth.js';
 
 const VERSION_LIMIT = 10;
 
@@ -101,48 +102,81 @@ async function parseJson(request) {
   }
 }
 
-async function saveNote(env, slug, { content, iv, salt, now }) {
-  const size = content.length;
-  const insertPrevious = env.DB.prepare(
-    `INSERT INTO note_versions (slug, content, iv, salt, size, created_at)
-     SELECT slug, content, iv, salt, size, updated_at
-     FROM notes
-     WHERE slug = ?`,
-  ).bind(slug);
-
-  const upsert = env.DB.prepare(
-    `INSERT INTO notes (slug, content, iv, salt, size, access_count, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 0, ?, ?)
-     ON CONFLICT(slug) DO UPDATE SET
-       content = excluded.content,
-       iv = excluded.iv,
-       salt = excluded.salt,
-       size = excluded.size,
-       access_count = notes.access_count + 1,
-       updated_at = excluded.updated_at`,
-  ).bind(slug, content, iv, salt, size, now, now);
-
-  const prune = env.DB.prepare(
-    `DELETE FROM note_versions
-     WHERE slug = ?
-       AND id NOT IN (
-         SELECT id FROM note_versions
-         WHERE slug = ?
-         ORDER BY id DESC
-         LIMIT ${VERSION_LIMIT}
-       )`,
-  ).bind(slug, slug);
-
-  await env.DB.batch([insertPrevious, upsert, prune]);
+async function writeState(env, slug) {
+  return env.DB.prepare(
+    'SELECT write_verifier, verifier_salt, verifier_scheme FROM notes WHERE slug = ?',
+  )
+    .bind(slug)
+    .first();
 }
 
-async function deleteNote(env, slug) {
-  // Do not rely on FK cascade being enabled.
-  const delVersions = env.DB.prepare(
-    'DELETE FROM note_versions WHERE slug = ?',
-  ).bind(slug);
-  const delNote = env.DB.prepare('DELETE FROM notes WHERE slug = ?').bind(slug);
-  await env.DB.batch([delVersions, delNote]);
+async function saveNote(
+  env,
+  slug,
+  { content, iv, salt, now },
+  state,
+  protection,
+) {
+  if (!state)
+    return createNote(env, slug, {
+      content,
+      iv,
+      salt,
+      writeProtection: protection,
+    });
+  const expected = state.write_verifier ?? null;
+  // Legacy rows never acquire ownership as a side effect of saving.
+  const next = expected
+    ? protection || {
+        verifier: expected,
+        salt: state.verifier_salt,
+        scheme: state.verifier_scheme,
+      }
+    : null;
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO note_versions (slug, content, iv, salt, size, created_at)
+       SELECT slug, content, iv, salt, size, updated_at FROM notes
+       WHERE slug = ? AND write_verifier IS ?`,
+    ).bind(slug, expected),
+    env.DB.prepare(
+      `UPDATE notes SET content = ?, iv = ?, salt = ?, size = ?,
+       access_count = access_count + 1, updated_at = ?, write_verifier = ?,
+       verifier_salt = ?, verifier_scheme = ?
+       WHERE slug = ? AND write_verifier IS ?`,
+    ).bind(
+      content,
+      iv,
+      salt,
+      content.length,
+      now,
+      next?.verifier ?? null,
+      next?.salt ?? null,
+      next?.scheme ?? null,
+      slug,
+      expected,
+    ),
+    env.DB.prepare(
+      `DELETE FROM note_versions WHERE slug = ? AND EXISTS
+       (SELECT 1 FROM notes WHERE slug = ? AND write_verifier IS ?)
+       AND id NOT IN (SELECT id FROM note_versions WHERE slug = ? ORDER BY id DESC LIMIT ${VERSION_LIMIT})`,
+    ).bind(slug, slug, next?.verifier ?? null, slug),
+  ]);
+  return Boolean(results[1].meta?.changes);
+}
+
+async function deleteNote(env, slug, state) {
+  const expected = state.write_verifier ?? null;
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `DELETE FROM note_versions WHERE slug = ? AND EXISTS
+      (SELECT 1 FROM notes WHERE slug = ? AND write_verifier IS ?)`,
+    ).bind(slug, slug, expected),
+    env.DB.prepare(
+      'DELETE FROM notes WHERE slug = ? AND write_verifier IS ?',
+    ).bind(slug, expected),
+  ]);
+  return Boolean(results[1].meta?.changes);
 }
 
 /**
@@ -150,7 +184,13 @@ async function deleteNote(env, slug) {
  * null when the request can be stored. Names follow the UI rule (lib/site.ts)
  * so every created note opens in the browser.
  */
-export function validateCreate({ siteName, encrypted, iv, salt }) {
+export function validateCreate({
+  siteName,
+  encrypted,
+  iv,
+  salt,
+  writeProtection,
+}) {
   if (typeof siteName !== 'string' || !isSiteNameValid(siteName))
     return 'Invalid siteName: use 3-32 lowercase letters, digits or hyphens, starting with a letter or digit';
   if (
@@ -162,7 +202,7 @@ export function validateCreate({ siteName, encrypted, iv, salt }) {
     return 'Invalid iv: expected 12 random bytes, base64-encoded';
   if (!isBase64(salt, MAX_SALT_B64) || salt.length !== CREATE_SALT_B64_LENGTH)
     return 'Invalid salt: expected 16 random bytes, base64-encoded';
-  return null;
+  return validateWriteProtection(writeProtection);
 }
 
 /**
@@ -170,14 +210,31 @@ export function validateCreate({ siteName, encrypted, iv, salt }) {
  * agents get a write path that cannot overwrite or delete anyone's data.
  * Returns the creation time, or null when the slug is already taken.
  */
-export async function createNote(env, slug, { content, iv, salt }) {
+export async function createNote(
+  env,
+  slug,
+  { content, iv, salt, writeProtection },
+) {
+  const invalid = validateWriteProtection(writeProtection);
+  if (invalid) throw new Error(invalid);
   const now = Date.now();
   const result = await env.DB.prepare(
-    `INSERT INTO notes (slug, content, iv, salt, size, access_count, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+    `INSERT INTO notes (slug, content, iv, salt, size, access_count, created_at, updated_at, write_verifier, verifier_salt, verifier_scheme)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
      ON CONFLICT(slug) DO NOTHING`,
   )
-    .bind(slug, content, iv, salt, content.length, now, now)
+    .bind(
+      slug,
+      content,
+      iv,
+      salt,
+      content.length,
+      now,
+      now,
+      writeProtection.verifier,
+      writeProtection.salt,
+      writeProtection.scheme,
+    )
     .run();
   return result.meta?.changes ? now : null;
 }
@@ -200,7 +257,7 @@ export async function loadNote(env, slug) {
     .run();
 
   const row = await env.DB.prepare(
-    'SELECT content, iv, salt, access_count, updated_at FROM notes WHERE slug = ?',
+    'SELECT content, iv, salt, access_count, updated_at, write_verifier, verifier_salt, verifier_scheme FROM notes WHERE slug = ?',
   )
     .bind(slug)
     .first();
@@ -212,6 +269,9 @@ export async function loadNote(env, slug) {
       salt: row.salt,
       version: 1,
     },
+    writeProtection: row.write_verifier
+      ? { salt: row.verifier_salt, scheme: row.verifier_scheme }
+      : null,
     accessCount: row.access_count,
     updatedAt: row.updated_at,
   };
@@ -317,8 +377,50 @@ export async function handleApiRequest(request, env) {
     if (!isBase64(salt, MAX_SALT_B64))
       return json({ message: 'Invalid salt' }, { status: 400 }, request, env);
 
+    const state = await writeState(env, siteName);
+    if (
+      state?.write_verifier &&
+      !(await verifyWriteKey(body.writeKey, state.write_verifier))
+    )
+      return json(
+        { message: 'Write credential required or invalid' },
+        { status: 403 },
+        request,
+        env,
+      );
+    if (
+      !state ||
+      (state.write_verifier && body.writeProtection !== undefined)
+    ) {
+      const invalid = validateWriteProtection(body.writeProtection);
+      if (invalid)
+        return json({ message: invalid }, { status: 400 }, request, env);
+    }
+    if (state && !state.write_verifier && body.writeProtection !== undefined)
+      return json(
+        {
+          message:
+            'Legacy notes keep their existing write behavior; reload the note',
+        },
+        { status: 409 },
+        request,
+        env,
+      );
     const now = Date.now();
-    await saveNote(env, siteName, { content: encrypted, iv, salt, now });
+    const saved = await saveNote(
+      env,
+      siteName,
+      { content: encrypted, iv, salt, now },
+      state,
+      body.writeProtection,
+    );
+    if (!saved)
+      return json(
+        { message: 'Note changed; reload and try again' },
+        { status: 409 },
+        request,
+        env,
+      );
     return json({ ok: true, updatedAt: now }, {}, request, env);
   }
 
@@ -335,6 +437,7 @@ export async function handleApiRequest(request, env) {
       content: body.encrypted,
       iv: body.iv,
       salt: body.salt,
+      writeProtection: body.writeProtection,
     });
     if (!createdAt)
       return json(
@@ -369,7 +472,25 @@ export async function handleApiRequest(request, env) {
         request,
         env,
       );
-    await deleteNote(env, siteName);
+    const state = await writeState(env, siteName);
+    if (!state) return json({ success: true }, {}, request, env);
+    if (
+      state.write_verifier &&
+      !(await verifyWriteKey(body.writeKey, state.write_verifier))
+    )
+      return json(
+        { message: 'Write credential required or invalid' },
+        { status: 403 },
+        request,
+        env,
+      );
+    if (!(await deleteNote(env, siteName, state)))
+      return json(
+        { message: 'Note changed; reload and try again' },
+        { status: 409 },
+        request,
+        env,
+      );
     return json({ success: true }, {}, request, env);
   }
 

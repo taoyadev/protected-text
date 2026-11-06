@@ -37,8 +37,25 @@ export function TabsManager({ initialSiteName }: Props) {
           Array.isArray(parsed.tabs) &&
           parsed.tabs.length > 0
         ) {
-          setTabs(parsed.tabs);
-          setActiveTabId(parsed.activeTabId || parsed.tabs[0].id);
+          // A requested URL takes precedence over the previously active tab.
+          const requested = parsed.tabs.find(
+            (tab: Tab) => tab.siteName === initialSiteName,
+          );
+          if (initialSiteName && !requested) {
+            const opened: Tab = {
+              id: `tab-${Date.now()}`,
+              siteName: initialSiteName,
+              title: initialSiteName,
+            };
+            // Retain the newest tabs when the restored list already meets the cap.
+            setTabs([...parsed.tabs.slice(-(MAX_TABS - 1)), opened]);
+            setActiveTabId(opened.id);
+          } else {
+            setTabs(parsed.tabs);
+            setActiveTabId(
+              requested?.id || parsed.activeTabId || parsed.tabs[0].id,
+            );
+          }
           return;
         }
       } catch (e) {

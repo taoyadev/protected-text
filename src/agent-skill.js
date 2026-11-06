@@ -22,7 +22,8 @@ description: ${SKILL_DESCRIPTION}
 # Protected Text: encrypted notes for agents
 
 Protected Text (${origin}) stores notes that are encrypted before they leave
-the writer's device. The server keeps only ciphertext and cannot read a note.
+the writer's device. The server stores ciphertext and write-verifier metadata,
+and cannot read note content.
 Agents work the same way: encrypt and decrypt in your own code, and never send
 a password or plaintext to any server, including this one.
 
@@ -48,9 +49,9 @@ not open in the browser.
    name can download its ciphertext and try passwords offline, so for a private
    note use a random name (\`note-\` plus 16 random base32 characters, as in the
    examples) and a long password.
-2. Encrypt the text with the code below.
+2. Encrypt the text and derive independent write-protection metadata with the code below.
 3. \`POST ${origin}/api/create\` with JSON
-   \`{"siteName": "...", "encrypted": "...", "iv": "...", "salt": "..."}\`.
+   \`{"siteName": "...", "encrypted": "...", "iv": "...", "salt": "...", "writeProtection": {"scheme": 1, "salt": "...", "verifier": "..."}}\`.
    - \`201\`: \`{"ok": true, "siteName": "...", "url": "...", "updatedAt": <ms>}\`
    - \`409\`: the name is taken. Nothing was changed; pick another name.
    - \`400\`: \`{"message": "..."}\` names the malformed field.
@@ -59,6 +60,14 @@ not open in the browser.
 
 The agent API only creates notes. It never changes or deletes an existing
 note; the user does that in the browser editor.
+
+New notes require write protection. Scheme 1 derives a separate 32-byte write
+key with PBKDF2-SHA256, 100,000 iterations, using the UTF-8 prefix
+\`protected-text/write-v1\`, a zero byte, and an independent random 16-byte salt.
+Store only SHA-256 of that key as the verifier. The browser derives the write
+key after unlocking and uses it to authorize saves and deletes. Never reuse or
+send the AES content key. Older unbound notes keep their legacy write behavior;
+this change does not assign them an owner.
 
 ## Read a note
 
@@ -118,7 +127,18 @@ async function encryptNote(text, password) {
     key,
     new TextEncoder().encode(text),
   );
-  return { encrypted: toBase64(encrypted), iv: toBase64(iv), salt: toBase64(salt) };
+  const writeSalt = crypto.getRandomValues(new Uint8Array(16));
+  const prefix = new TextEncoder().encode('protected-text/write-v1\\0');
+  const kdfSalt = new Uint8Array(prefix.length + writeSalt.length);
+  kdfSalt.set(prefix);
+  kdfSalt.set(writeSalt, prefix.length);
+  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password),
+    'PBKDF2', false, ['deriveBits']);
+  const writeKey = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: kdfSalt,
+    iterations: 100000, hash: 'SHA-256' }, material, 256);
+  const verifier = await crypto.subtle.digest('SHA-256', writeKey);
+  return { encrypted: toBase64(encrypted), iv: toBase64(iv), salt: toBase64(salt),
+    writeProtection: { scheme: 1, salt: toBase64(writeSalt), verifier: toBase64(verifier) } };
 }
 
 async function decryptNote(payload, password) {
@@ -156,7 +176,7 @@ console.log(await decryptNote(loaded.payload, 'a long password')); // my text
 ## Python (\`pip install cryptography\`)
 
 \`\`\`python
-import base64, json, os, secrets, urllib.request
+import base64, hashlib, json, os, secrets, urllib.request
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -175,7 +195,11 @@ def encrypt_note(text: str, password: str) -> dict:
     salt, iv = os.urandom(16), os.urandom(12)
     encrypted = AESGCM(_key(password, salt)).encrypt(iv, text.encode("utf-8"), None)
     b64 = lambda data: base64.b64encode(data).decode("ascii")
-    return {"encrypted": b64(encrypted), "iv": b64(iv), "salt": b64(salt)}
+    write_salt = os.urandom(16)
+    write_key = _key(password, b"protected-text/write-v1\\x00" + write_salt)
+    return {"encrypted": b64(encrypted), "iv": b64(iv), "salt": b64(salt),
+            "writeProtection": {"scheme": 1, "salt": b64(write_salt),
+                                "verifier": b64(hashlib.sha256(write_key).digest())}}
 
 
 def decrypt_note(payload: dict, password: str) -> str:

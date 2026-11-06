@@ -109,7 +109,7 @@ export function llmsTxt(origin) {
     );
   return `# ${BRAND}
 
-> ${BRAND} (${CANONICAL_DOMAIN}) is a free online notepad with end-to-end encryption. Pick any URL such as ${origin}/my-notes, set a password and type. The browser encrypts the note with AES-256-GCM, using a key derived from the password with PBKDF2-SHA256 (100,000 iterations). The server stores only ciphertext and never receives the password.
+> ${BRAND} (${CANONICAL_DOMAIN}) is a free online notepad with end-to-end encryption. Pick any URL such as ${origin}/my-notes, set a password and type. The browser encrypts the note with AES-256-GCM, using a key derived from the password with PBKDF2-SHA256 (100,000 iterations). The server stores ciphertext and write-verifier metadata, and never receives the password.
 
 - No account, sign-up or email address.
 - The password is the encryption key. It cannot be recovered or reset.
@@ -141,7 +141,10 @@ ${localized.join('\n')}
 }
 
 export function llmsFullTxt(origin) {
-  const skillBody = skillMarkdown(origin).replace(/^---\n[\s\S]*?\n---\n\n/, '');
+  const skillBody = skillMarkdown(origin).replace(
+    /^---\n[\s\S]*?\n---\n\n/,
+    '',
+  );
   return [
     llmsTxt(origin),
     homeMarkdown('en', origin),
@@ -154,31 +157,46 @@ export function openApi(origin) {
   const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
   const json = (schema) => ({ 'application/json': { schema } });
   const body = (schema) => ({ required: true, content: json(schema) });
-  const reply = (description, schema) => ({ description, content: json(schema) });
-  const badRequest = reply('Malformed request; `message` names the field', ref('Error'));
+  const reply = (description, schema) => ({
+    description,
+    content: json(schema),
+  });
+  const badRequest = reply(
+    'Malformed request; `message` names the field',
+    ref('Error'),
+  );
   const nameBody = body({
     type: 'object',
     required: ['siteName'],
     properties: { siteName: ref('SiteName') },
   });
-  const base64 = (description) => ({ type: 'string', contentEncoding: 'base64', description });
+  const base64 = (description) => ({
+    type: 'string',
+    contentEncoding: 'base64',
+    description,
+  });
 
   return {
     openapi: '3.1.0',
     info: {
       title: `${BRAND} API`,
-      version: '1.0.0',
-      summary: 'Create and read end-to-end encrypted notes. The server only ever sees ciphertext.',
+      version: '1.1.0',
+      summary:
+        'Create and read end-to-end encrypted notes. The server cannot decrypt note content.',
       description:
         `Encrypt and decrypt in your own code with the parameters in the agent skill (${origin}${SKILL_PATH}): ` +
         'PBKDF2-HMAC-SHA256 with 100,000 iterations, AES-256-GCM, a 16-byte salt and a 12-byte IV, all base64. ' +
+        'New notes also require independently derived writeProtection metadata (scheme 1); see the skill. ' +
         'Never send a password or plaintext. Writes are create-only: nothing in this API changes or deletes an ' +
         'existing note. Some default library user agents (for example Python-urllib) are blocked; send a ' +
         'User-Agent that names your agent.',
       contact: { email: CONTACT_EMAIL },
       license: { name: 'MIT', identifier: 'MIT' },
     },
-    externalDocs: { description: 'Agent skill with working code', url: `${origin}${SKILL_PATH}` },
+    externalDocs: {
+      description: 'Agent skill with working code',
+      url: `${origin}${SKILL_PATH}`,
+    },
     servers: [{ url: origin }],
     paths: {
       '/api/health': {
@@ -190,7 +208,10 @@ export function openApi(origin) {
               type: 'object',
               properties: {
                 ok: { type: 'boolean' },
-                now: { type: 'integer', description: 'Server time, ms since the Unix epoch' },
+                now: {
+                  type: 'integer',
+                  description: 'Server time, ms since the Unix epoch',
+                },
               },
             }),
           },
@@ -200,14 +221,24 @@ export function openApi(origin) {
         get: {
           operationId: 'checkNote',
           summary: 'Report whether a note exists, without reading it',
-          parameters: [{ name: 'site', in: 'query', required: true, schema: ref('SiteName') }],
+          parameters: [
+            {
+              name: 'site',
+              in: 'query',
+              required: true,
+              schema: ref('SiteName'),
+            },
+          ],
           responses: {
             200: reply('Existence and last save time', {
               type: 'object',
               required: ['exists'],
               properties: {
                 exists: { type: 'boolean' },
-                updatedAt: { type: 'integer', description: 'Last save, ms since the Unix epoch' },
+                updatedAt: {
+                  type: 'integer',
+                  description: 'Last save, ms since the Unix epoch',
+                },
               },
             }),
             400: badRequest,
@@ -220,15 +251,26 @@ export function openApi(origin) {
           summary: 'Get the current ciphertext of a note',
           requestBody: nameBody,
           responses: {
-            200: reply('The ciphertext, or `payload: null` when no note has this name', {
-              type: 'object',
-              required: ['payload'],
-              properties: {
-                payload: { oneOf: [ref('EncryptedPayload'), { type: 'null' }] },
-                accessCount: { type: 'integer' },
-                updatedAt: { type: 'integer', description: 'Last save, ms since the Unix epoch' },
+            200: reply(
+              'The ciphertext, or `payload: null` when no note has this name',
+              {
+                type: 'object',
+                required: ['payload'],
+                properties: {
+                  payload: {
+                    oneOf: [ref('EncryptedPayload'), { type: 'null' }],
+                  },
+                  writeProtection: {
+                    oneOf: [ref('WriteParameters'), { type: 'null' }],
+                  },
+                  accessCount: { type: 'integer' },
+                  updatedAt: {
+                    type: 'integer',
+                    description: 'Last save, ms since the Unix epoch',
+                  },
+                },
               },
-            }),
+            ),
             400: badRequest,
           },
         },
@@ -239,28 +281,37 @@ export function openApi(origin) {
           summary: 'List up to 10 earlier versions of a note, newest first',
           requestBody: nameBody,
           responses: {
-            200: reply('Earlier versions, each encrypted like the current note', {
-              type: 'object',
-              required: ['versions'],
-              properties: {
-                versions: {
-                  type: 'array',
-                  maxItems: 10,
-                  items: {
-                    allOf: [
-                      ref('EncryptedPayload'),
-                      {
-                        type: 'object',
-                        properties: {
-                          timestamp: { type: 'integer', description: 'When this version was saved, ms' },
-                          size: { type: 'integer', description: 'Length of `encrypted`' },
+            200: reply(
+              'Earlier versions, each encrypted like the current note',
+              {
+                type: 'object',
+                required: ['versions'],
+                properties: {
+                  versions: {
+                    type: 'array',
+                    maxItems: 10,
+                    items: {
+                      allOf: [
+                        ref('EncryptedPayload'),
+                        {
+                          type: 'object',
+                          properties: {
+                            timestamp: {
+                              type: 'integer',
+                              description: 'When this version was saved, ms',
+                            },
+                            size: {
+                              type: 'integer',
+                              description: 'Length of `encrypted`',
+                            },
+                          },
                         },
-                      },
-                    ],
+                      ],
+                    },
                   },
                 },
               },
-            }),
+            ),
             400: badRequest,
           },
         },
@@ -269,7 +320,8 @@ export function openApi(origin) {
         post: {
           operationId: 'createEncryptedNote',
           summary: 'Store a new note that you encrypted locally',
-          description: 'Fails with 409 and changes nothing when the name is taken.',
+          description:
+            'Fails with 409 and changes nothing when the name is taken.',
           requestBody: body(ref('CreateNote')),
           responses: {
             201: reply('Created', {
@@ -277,7 +329,11 @@ export function openApi(origin) {
               properties: {
                 ok: { type: 'boolean', const: true },
                 siteName: { type: 'string' },
-                url: { type: 'string', format: 'uri', description: 'Give this to the user with the password' },
+                url: {
+                  type: 'string',
+                  format: 'uri',
+                  description: 'Give this to the user with the password',
+                },
                 updatedAt: { type: 'integer' },
               },
             }),
@@ -300,15 +356,21 @@ export function openApi(origin) {
           type: 'object',
           required: ['encrypted', 'iv', 'salt'],
           properties: {
-            encrypted: base64('AES-256-GCM ciphertext followed by the 16-byte tag'),
+            encrypted: base64(
+              'AES-256-GCM ciphertext followed by the 16-byte tag',
+            ),
             iv: base64('12-byte IV'),
             salt: base64('16-byte PBKDF2 salt'),
-            version: { type: 'integer', const: 1, description: 'Payload format version' },
+            version: {
+              type: 'integer',
+              const: 1,
+              description: 'Payload format version',
+            },
           },
         },
         CreateNote: {
           type: 'object',
-          required: ['siteName', 'encrypted', 'iv', 'salt'],
+          required: ['siteName', 'encrypted', 'iv', 'salt', 'writeProtection'],
           properties: {
             siteName: {
               type: 'string',
@@ -322,8 +384,43 @@ export function openApi(origin) {
               maxLength: MAX_ENCRYPTED_BASE64,
             },
             iv: { ...base64('12 random bytes'), minLength: 16, maxLength: 16 },
-            salt: { ...base64('16 random bytes'), minLength: 24, maxLength: 24 },
+            salt: {
+              ...base64('16 random bytes'),
+              minLength: 24,
+              maxLength: 24,
+            },
+            writeProtection: ref('WriteProtection'),
           },
+        },
+        WriteParameters: {
+          type: 'object',
+          required: ['scheme', 'salt'],
+          properties: {
+            scheme: { type: 'integer', const: 1 },
+            salt: {
+              ...base64('Independent write-credential salt, 16 bytes'),
+              minLength: 24,
+              maxLength: 24,
+            },
+          },
+        },
+        WriteProtection: {
+          allOf: [
+            ref('WriteParameters'),
+            {
+              type: 'object',
+              required: ['verifier'],
+              properties: {
+                verifier: {
+                  ...base64(
+                    'SHA-256 of the separately derived write key; see SKILL.md',
+                  ),
+                  minLength: 44,
+                  maxLength: 44,
+                },
+              },
+            },
+          ],
         },
         Error: {
           type: 'object',
@@ -341,13 +438,20 @@ export function apiCatalog(origin) {
     linkset: [
       {
         anchor: `${origin}/api`,
-        'service-desc': [{ href: `${origin}${OPENAPI_PATH}`, type: 'application/openapi+json' }],
+        'service-desc': [
+          {
+            href: `${origin}${OPENAPI_PATH}`,
+            type: 'application/openapi+json',
+          },
+        ],
         'service-doc': [skill],
         status: [{ href: `${origin}/api/health`, type: 'application/json' }],
       },
       {
         anchor: `${origin}${MCP_PATH}`,
-        'service-desc': [{ href: `${origin}${SERVER_CARD_PATH}`, type: 'application/json' }],
+        'service-desc': [
+          { href: `${origin}${SERVER_CARD_PATH}`, type: 'application/json' },
+        ],
         'service-doc': [skill],
       },
     ],
@@ -368,17 +472,30 @@ export function mcpServerCard(origin) {
     },
     authentication: { required: false },
     instructions: INSTRUCTIONS,
-    tools: TOOLS.map(({ name, title, description }) => ({ name, title, description })),
+    tools: TOOLS.map(({ name, title, description }) => ({
+      name,
+      title,
+      description,
+    })),
     resources: [
-      { uri: `${origin}${SKILL_PATH}`, name: SKILL_NAME, mimeType: 'text/markdown' },
+      {
+        uri: `${origin}${SKILL_PATH}`,
+        name: SKILL_NAME,
+        mimeType: 'text/markdown',
+      },
     ],
     documentation: `${origin}${SKILL_PATH}`,
   };
 }
 
 async function sha256Hex(text) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(text),
+  );
+  return Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
 }
 
 export async function skillsIndex(origin) {
@@ -398,7 +515,8 @@ export async function skillsIndex(origin) {
 }
 
 export function aiCatalog(origin) {
-  const urn = (namespace, name) => `urn:air:${CANONICAL_DOMAIN}:${namespace}:${name}`;
+  const urn = (namespace, name) =>
+    `urn:air:${CANONICAL_DOMAIN}:${namespace}:${name}`;
   return {
     specVersion: '1.0',
     host: { displayName: BRAND, identifier: `did:web:${CANONICAL_DOMAIN}` },
@@ -406,7 +524,8 @@ export function aiCatalog(origin) {
       {
         identifier: urn('server', 'notes'),
         displayName: `${BRAND} MCP server`,
-        description: 'Create and read end-to-end encrypted notes over MCP (ciphertext only, no authentication).',
+        description:
+          'Create and read end-to-end encrypted notes over MCP (ciphertext only, no authentication).',
         type: 'application/mcp-server-card+json',
         url: `${origin}${SERVER_CARD_PATH}`,
         representativeQueries: [
@@ -468,14 +587,23 @@ const DOCUMENTS = new Map([
       build: (o) => pretty(apiCatalog(o)),
     },
   ],
-  [SERVER_CARD_PATH, { type: JSON_TYPE, build: (o) => pretty(mcpServerCard(o)) }],
+  [
+    SERVER_CARD_PATH,
+    { type: JSON_TYPE, build: (o) => pretty(mcpServerCard(o)) },
+  ],
   [
     '/.well-known/agent-skills/index.json',
     { type: JSON_TYPE, build: async (o) => pretty(await skillsIndex(o)) },
   ],
   [SKILL_PATH, { type: 'text/markdown; charset=utf-8', build: skillMarkdown }],
-  ['/.well-known/ai-catalog.json', { type: JSON_TYPE, build: (o) => pretty(aiCatalog(o)) }],
-  ['/.well-known/poppy.json', { type: JSON_TYPE, build: () => pretty(poppyManifest()) }],
+  [
+    '/.well-known/ai-catalog.json',
+    { type: JSON_TYPE, build: (o) => pretty(aiCatalog(o)) },
+  ],
+  [
+    '/.well-known/poppy.json',
+    { type: JSON_TYPE, build: () => pretty(poppyManifest()) },
+  ],
 ]);
 
 /**

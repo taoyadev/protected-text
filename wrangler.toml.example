@@ -5,15 +5,19 @@
 name = "cloudnote-d1"
 # Prevent esbuild helpers leaking into next-themes inline bootstrap scripts.
 keep_names = false
-main = "src/index.js"
+main = "src/worker.js"
 compatibility_date = "2025-12-26"
+compatibility_flags = ["nodejs_compat"]
 
 # ============================================================
 # Assets Configuration
 # ============================================================
 [assets]
-directory = "./public"
+directory = ".open-next/assets"
 binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+not_found_handling = "none"
 
 # ============================================================
 # D1 Database Configuration
@@ -23,7 +27,8 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "cloudnote-db"
-database_id = "YOUR_DATABASE_ID_HERE"
+# Local D1 works without an account. Replace this ID before remote operations.
+database_id = "00000000-0000-0000-0000-000000000001"
 migrations_dir = "migrations"
 
 # ============================================================
@@ -67,14 +72,19 @@ migrations_dir = "migrations"
 # ============================================================
 # Deployment Notes
 # ============================================================
-# Local development:
-#   wrangler dev
+# Local development (frontend + API + local D1):
+#   npm run cf:build
+#   wrangler d1 migrations apply DB --local
+#   wrangler dev --local
 #
 # Deploy to staging:
-#   wrangler deploy --env staging
+#   npm run cf:build
+#   wrangler versions upload --env staging
 #
 # Deploy to production:
-#   wrangler deploy --env production
+#   npm run cf:build
+#   wrangler versions upload --env production
+#   wrangler versions deploy <VERSION_ID>@100 --env production
 #
 # Run migrations:
 #   wrangler d1 migrations apply cloudnote-db --remote

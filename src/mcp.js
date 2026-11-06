@@ -27,7 +27,7 @@ export const MCP_PATH = '/mcp';
 export const SERVER_INFO = {
   name: 'protected-text',
   title: 'Protected Text',
-  version: '1.0.0',
+  version: '1.1.0',
 };
 
 const MODERN_VERSIONS = ['2026-07-28'];
@@ -126,12 +126,28 @@ export const TOOLS = [
         },
         encrypted: {
           type: 'string',
-          description: 'base64 of AES-256-GCM ciphertext followed by the 16-byte tag',
+          description:
+            'base64 of AES-256-GCM ciphertext followed by the 16-byte tag',
         },
         iv: { type: 'string', description: 'base64 of the 12-byte IV' },
-        salt: { type: 'string', description: 'base64 of the 16-byte PBKDF2 salt' },
+        salt: {
+          type: 'string',
+          description: 'base64 of the 16-byte PBKDF2 salt',
+        },
+        writeProtection: {
+          type: 'object',
+          description:
+            'Required write-verifier metadata; derive separately from the password using SKILL.md. Never send the content key.',
+          properties: {
+            scheme: { type: 'integer', const: 1 },
+            salt: { type: 'string', minLength: 24, maxLength: 24 },
+            verifier: { type: 'string', minLength: 44, maxLength: 44 },
+          },
+          required: ['scheme', 'salt', 'verifier'],
+          additionalProperties: false,
+        },
       },
-      required: ['siteName', 'encrypted', 'iv', 'salt'],
+      required: ['siteName', 'encrypted', 'iv', 'salt', 'writeProtection'],
       additionalProperties: false,
     },
     annotations: {
@@ -169,9 +185,13 @@ function httpResponse(status, body) {
 }
 
 function rpcError(status, id, code, message, data) {
-  const error = data === undefined ? { code, message } : { code, message, data };
+  const error =
+    data === undefined ? { code, message } : { code, message, data };
   // A JSON-RPC error for a message we could not identify carries no id.
-  const body = id === undefined ? { jsonrpc: '2.0', error } : { jsonrpc: '2.0', id, error };
+  const body =
+    id === undefined
+      ? { jsonrpc: '2.0', error }
+      : { jsonrpc: '2.0', id, error };
   return httpResponse(status, body);
 }
 
@@ -214,6 +234,7 @@ async function callTool(name, args, env, origin) {
       content: args.encrypted,
       iv: args.iv,
       salt: args.salt,
+      writeProtection: args.writeProtection,
     });
     if (!updatedAt)
       return toolError(
@@ -229,9 +250,12 @@ async function callTool(name, args, env, origin) {
 
   const siteName = args.siteName;
   if (!isValidSlug(siteName))
-    return toolError('Invalid siteName: use letters, digits, "-" or "_", 1-128 characters');
+    return toolError(
+      'Invalid siteName: use letters, digits, "-" or "_", 1-128 characters',
+    );
 
-  if (name === 'check_note') return toolResult(await getNoteStatus(env, siteName));
+  if (name === 'check_note')
+    return toolResult(await getNoteStatus(env, siteName));
 
   if (name === 'get_encrypted_note') {
     const note = await loadNote(env, siteName);
@@ -301,7 +325,14 @@ async function dispatch(method, params, { env, origin, modern }) {
   if (method === 'resources/read') {
     const resource = resources(origin).find((r) => r.uri === params.uri);
     if (!resource)
-      return { error: [200, RESOURCE_NOT_FOUND, 'Resource not found', { uri: params.uri }] };
+      return {
+        error: [
+          200,
+          RESOURCE_NOT_FOUND,
+          'Resource not found',
+          { uri: params.uri },
+        ],
+      };
     return {
       result: {
         contents: [
@@ -318,7 +349,11 @@ async function dispatch(method, params, { env, origin, modern }) {
   // Modern servers answer unknown methods with HTTP 404 so clients can tell
   // them apart from servers that do not host /mcp at all.
   return {
-    error: [modern ? 404 : 200, METHOD_NOT_FOUND, `Method not found: ${method}`],
+    error: [
+      modern ? 404 : 200,
+      METHOD_NOT_FOUND,
+      `Method not found: ${method}`,
+    ],
   };
 }
 
@@ -332,9 +367,11 @@ function headerMismatch(request, message, version) {
     return 'MCP-Protocol-Version header does not match params._meta';
   if (request.headers.get('Mcp-Method') !== message.method)
     return 'Mcp-Method header does not match the request method';
-  const nameField = { 'tools/call': 'name', 'resources/read': 'uri', 'prompts/get': 'name' }[
-    message.method
-  ];
+  const nameField = {
+    'tools/call': 'name',
+    'resources/read': 'uri',
+    'prompts/get': 'name',
+  }[message.method];
   if (nameField) {
     const header = decodeHeaderValue(request.headers.get('Mcp-Name'));
     if (header !== message.params?.[nameField])
@@ -366,7 +403,12 @@ export async function handleMcpRequest(request, env) {
     message.jsonrpc !== '2.0' ||
     typeof message.method !== 'string'
   )
-    return rpcError(400, null, INVALID_REQUEST, 'Expected one JSON-RPC 2.0 message');
+    return rpcError(
+      400,
+      null,
+      INVALID_REQUEST,
+      'Expected one JSON-RPC 2.0 message',
+    );
 
   // Notifications (no id) need no answer; there is no session to update.
   if (!('id' in message)) return httpResponse(202);
@@ -382,15 +424,27 @@ export async function handleMcpRequest(request, env) {
   const modern = metaVersion !== undefined;
   const version = modern ? metaVersion : headerVersion;
   if (version !== null && !SUPPORTED_VERSIONS.includes(version))
-    return rpcError(400, id, UNSUPPORTED_VERSION, 'Unsupported protocol version', {
-      supported: SUPPORTED_VERSIONS,
-      requested: version,
-    });
+    return rpcError(
+      400,
+      id,
+      UNSUPPORTED_VERSION,
+      'Unsupported protocol version',
+      {
+        supported: SUPPORTED_VERSIONS,
+        requested: version,
+      },
+    );
   if (modern) {
     const mismatch = headerMismatch(request, message, metaVersion);
-    if (mismatch) return rpcError(400, id, HEADER_MISMATCH, `Header mismatch: ${mismatch}`);
+    if (mismatch)
+      return rpcError(400, id, HEADER_MISMATCH, `Header mismatch: ${mismatch}`);
   } else if (MODERN_VERSIONS.includes(headerVersion)) {
-    return rpcError(400, id, HEADER_MISMATCH, `Header mismatch: ${META_VERSION} missing from params._meta`);
+    return rpcError(
+      400,
+      id,
+      HEADER_MISMATCH,
+      `Header mismatch: ${META_VERSION} missing from params._meta`,
+    );
   }
 
   let outcome;
@@ -409,12 +463,13 @@ export async function handleMcpRequest(request, env) {
     return rpcError(status, id, code, text, data);
   }
 
-  const result = modern && MODERN_VERSIONS.includes(metaVersion)
-    ? {
-        resultType: 'complete',
-        ...outcome.result,
-        _meta: { [META_SERVER_INFO]: SERVER_INFO },
-      }
-    : outcome.result;
+  const result =
+    modern && MODERN_VERSIONS.includes(metaVersion)
+      ? {
+          resultType: 'complete',
+          ...outcome.result,
+          _meta: { [META_SERVER_INFO]: SERVER_INFO },
+        }
+      : outcome.result;
   return httpResponse(200, { jsonrpc: '2.0', id, result });
 }

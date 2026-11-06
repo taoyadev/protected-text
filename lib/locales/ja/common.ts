@@ -27,6 +27,8 @@ export const common = {
 
   // 状態
   states: {
+    legacyWriteWarning:
+      'この古いノートには書き込み保護がありません。アドレスを知っている人は暗号化された内容を上書き・削除できます。アドレスを非公開にしてください。',
     loading: '読み込み中…',
     loadingNote: 'ノートを読み込み中…',
     notSavedYet: 'まだ保存されていません',

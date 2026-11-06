@@ -1,59 +1,20 @@
-# Cloudflare 部署指南 (Workers + D1)
+# Cloudflare 部署指南（Next.js + OpenNext + Workers + D1）
 
-本项目使用 Cloudflare Worker 提供 API，并用 D1 (SQLite) 做持久化存储；前端为静态页面，所有内容在浏览器端加密后再上传。
+当前应用使用 `src/worker.js` 包装 OpenNext 生成的服务，前端资源位于
+`.open-next/assets`，笔记 API 直接访问 D1。它不再依赖 Vercel KV 或 Redis。
 
-## 1) 安装 Wrangler
+完整的安装、本地 D1、预览上传、版本推广和回滚步骤以
+[README.md](README.md#run-the-complete-application-locally) 为准。
 
-推荐直接用 `npx wrangler`（无需全局安装）。
+部署前必须完成：
 
-## 2) 创建 D1 数据库
+1. 使用 Node.js 22 LTS，运行 `npm ci`、类型检查、lint 和单元测试。
+2. 从 `wrangler.toml.example` 创建私有配置，填入目标环境的 D1 ID，确认账号与 Worker。
+3. 运行 `npm run cf:build`，再以 `npx wrangler dev --local` 验证完整应用。
+4. 上传版本后，在浏览器验收预览；记录当前线上版本，再推广已验收的版本。
+5. 在正式域名验收，并保留上一步记录的版本用于回滚。
 
-```bash
-npx wrangler d1 create cloudnote-db
-```
+GitHub Actions 只运行验证。旧自动部署工作流已退役，不会在推送时部署或迁移数据库。
 
-把输出里的 `database_id` 填到 `wrangler.toml:12`。
-
-## 3) 初始化表结构
-
-```bash
-npx wrangler d1 execute cloudnote-db --file=./schema.sql
-```
-
-推荐使用 D1 migrations（可追踪变更）：
-
-```bash
-npx wrangler d1 migrations apply cloudnote-db
-```
-
-如果你想先在本地跑（本地 D1）：
-
-```bash
-npx wrangler d1 execute cloudnote-db --local --file=./schema.sql
-```
-
-## 4) 本地开发
-
-```bash
-npx wrangler dev
-```
-
-访问：
-
-- `http://localhost:8787/`（Landing）
-- `http://localhost:8787/my-note`（`my-note` 作为 slug / 笔记 ID）
-- `http://localhost:8787/_/security`（安全说明）
-- `http://localhost:8787/_/privacy`（隐私说明）
-
-## 5) 部署到 Cloudflare
-
-```bash
-npx wrangler deploy
-```
-
-## 6) 数据结构
-
-- 表：`notes`
-- 主键：`slug`
-- 字段：`content`（密文 Base64）、`iv`（Base64）、`salt`（Base64）、`size`（字符数）、`created_at`（ms）、`updated_at`（ms）
-- 表：`note_versions`（历史版本，默认保留最近 10 条）
+Workers 预览 URL 不会自动隔离 D1。预览如绑定生产数据库，创建、保存、删除笔记
+都会修改生产数据。编辑流程应在本地 D1 或独立测试数据库验收。
